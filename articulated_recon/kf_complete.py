@@ -54,6 +54,17 @@ for name in sys.argv[1:]:
         rep["status"] = "target not reconstructed (no consistent mask under the click)"
         json.dump(rep, open(d / "complete.json", "w"), indent=1); print(name, rep); continue
     tg = obj["target"]; ext = np.ptp(tg["mesh"][0], 0)
+    A_ = json.load(open(ROOT / "results/kf/annotation.json")).get(base_ep[3:].rsplit("_", 1)[0], {})
+    container = None
+    if A_.get("carried_size"):                       # the target is a container; the carried item is a small piece from it
+        import trimesh as _tm
+        cs = float(A_["carried_size"]); container = tg
+        top = centre(tg, 0) + np.array([0, 0, ext[2] / 2 + cs / 2])
+        box = _tm.creation.box((cs, cs, cs))
+        P0 = np.eye(4); P0[:3, 3] = top
+        tg = dict(name="target", type="free", mesh=(np.asarray(box.vertices) , np.asarray(box.faces)),
+                  poses=[P0.copy() for _ in range(len(q))], held=np.zeros(len(q), bool))
+        obj = dict(obj, target=tg); ext = np.array([cs, cs, cs])
     tc = tcp(q, base).detach().numpy()
     rest = centre(tg, 0)
     qn = q.copy(); poses = [P.copy() for P in tg["poses"]]; held = np.zeros(T, bool)
@@ -75,8 +86,12 @@ for name in sys.argv[1:]:
             dr = np.linalg.norm(tc - dtop, axis=1); dr[:kg + 1] = np.inf
             kr = int(np.argmin(dr)); rep["release_approach_mm"] = float(dr[kr] * 1000); rep["release_k"] = kr
             qn[kr] = ik(q[kr], base, dtop)
-        else:
+        else:                                                   # no destination: set it down on the table below the hand
             kr = T - 1
+            pn, pd = F["plane"]; pn = np.asarray(pn, float)
+            hpos = tc[kr]; drop = hpos - (hpos @ pn + pd - ext[2] / 2) * pn
+            rep["release_on_table_drop_mm"] = float(np.linalg.norm(hpos - drop) * 1000); rep["release_k"] = kr
+            qn[kr] = ik(q[kr], base, drop)
         tcn = tcp(qn, base).detach().numpy()
         for t in range(T):
             P = tg["poses"][0].copy()
@@ -110,6 +125,9 @@ for name in sys.argv[1:]:
     rep["status"] = "completed"
     F2 = dict(F); F2["robot"] = dict(F["robot"], q=qn, q_fit=q)
     F2["objects"] = [dict(o, poses=poses, held=held) if o["name"] == "target" else o for o in F["objects"]]
+    if container is not None:                         # container stays put; the small carried item is the target
+        F2["objects"] = [dict(container, name="container", type="static", poses=[container["poses"][0]] * T, held=np.zeros(T, bool))] + \
+                        [dict(tg, poses=poses, held=held)] + [o for o in F["objects"] if o["name"] not in ("target",)]
     pickle.dump(F2, open(d / "fit_complete.pkl", "wb"))
     json.dump(rep, open(d / "complete.json", "w"), indent=1)
     print(name, json.dumps(rep), flush=True)

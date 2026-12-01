@@ -24,7 +24,9 @@
   "dest_uv": [
    440,
    150
-  ]
+  ],
+  "carried_size": 0.022,
+  "note": "target = the bowl of black stones (a single stone is too small to segment); the carried item is a 2.2 cm stone from it"
  },
  "strict_rh20t_2": {
   "target": "wooden block",
