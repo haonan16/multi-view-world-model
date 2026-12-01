@@ -15,7 +15,7 @@ import torch
 
 from .data import backproject
 from .geom import DepthViews, chamfer_obs_to_model, depth_term, fit_plane_ransac
-from .robot import PANDA_READY, URDFRobot, axis_angle
+from .robot import URDFRobot, axis_angle
 
 
 def prepare(obs, n_fg=6000, stride=2, seed=0, max_h=1.4, fg_thr=0.008):
@@ -37,12 +37,18 @@ def prepare(obs, n_fg=6000, stride=2, seed=0, max_h=1.4, fg_thr=0.008):
     a, b = tab @ e1, tab @ e2
     box = (np.quantile(a, 0.005), np.quantile(a, 0.995), np.quantile(b, 0.005), np.quantile(b, 0.995))
     fg, fg_all, fgv = [], [], []
+    fgm = getattr(obs, "fg_mask", None)      # optional [T,V,H,W] robot mask (cluttered scenes: everything above the
+    if fgm is not None:                      # counter is "foreground"); foreground = robot-mask pixels only
+        pix = [[backproject(obs.depth[t, v], obs.K[v], obs.c2w[v], stride)[1] for v in range(V)] for t in range(T)]
     for t in range(T):
         P = np.concatenate(pts[t])
         Vid = np.concatenate([np.full(len(p), v) for v, p in enumerate(pts[t])])
         h = P @ n + d
         a, b = P @ e1, P @ e2
-        m = (h > fg_thr) & (h < max_h) & (a > box[0] - 0.05) & (a < box[1] + 0.05) & (b > box[2] - 0.05) & (b < box[3] + 0.05)
+        if fgm is not None:
+            m = np.concatenate([fgm[t, v][pv[:, 0], pv[:, 1]] for v, pv in enumerate(pix[t])])
+        else:
+            m = (h > fg_thr) & (h < max_h) & (a > box[0] - 0.05) & (a < box[1] + 0.05) & (b > box[2] - 0.05) & (b < box[3] + 0.05)
         F, Fv = P[m], Vid[m]
         fg_all.append(F)
         sel = rng.choice(len(F), min(len(F), n_fg), replace=False) if len(F) else np.zeros(0, int)
@@ -79,6 +85,8 @@ class RobotFitter:
         for i, fv in enumerate(prep["fg_view"]):
             self.FV[i, :len(fv)] = torch.as_tensor(fv, device=device)
         self.lo, self.hi = self.robot.lo, self.robot.hi
+        self.k = self.robot.dof - 1                 # free params: arm joints + one finger (fingers tied)
+        self.fi = self.k - 1                        # finger index
         self.logs = None                 # per (frame, view) log depth scale (kinematic self-calibration)
 
     # ---- parametrisation -------------------------------------------------------------------
@@ -112,7 +120,7 @@ class RobotFitter:
             F = C + sc.gather(1, fv)[..., None] * (F - C)
         ch, _ = chamfer_obs_to_model(F, self.Fn[fr], P, s_ch)
         dl = depth_term(self.views, P, N, frames, dscale=sc) if self.views is not None and w_depth > 0 else torch.zeros_like(ch)
-        lim = (torch.relu(self.lo[:8] - q8) + torch.relu(q8 - self.hi[:8])).pow(2).sum(1) * 100
+        lim = (torch.relu(self.lo[:self.k] - q8) + torch.relu(q8 - self.hi[:self.k])).pow(2).sum(1) * 100
         return ch + w_depth * dl + lim, ch, dl
 
     # ---- stages ---------------------------------------------------------------------------
@@ -131,7 +139,7 @@ class RobotFitter:
         rob = self.robot
         idx = torch.where(rob.link_of < 2)[0]                          # mesh links 0,1 = link0, link1
         pts = rob.pts[idx]                                             # local coords of link0 frame (link1 ~ z-sym)
-        q0 = torch.tensor(PANDA_READY, device=self.dev)[None]
+        q0 = torch.tensor(self.robot.ready, device=self.dev)[None]
         T = rob.fk(q0)
         Ts = torch.stack([T[l] for l in rob.mesh_links], 1)[0][rob.link_of[idx]]
         loc = (Ts[:, :3, :3] @ pts[:, :, None])[..., 0] + Ts[:, :3, 3]
@@ -182,7 +190,7 @@ class RobotFitter:
             if self.logs is not None and self.logs.requires_grad:
                 tot = tot + 0.5 * self.logs.pow(2).sum()               # weak prior: scale ~ 1
             if smooth > 0 and len(frames) > 1:
-                tot = tot + smooth * (q8[1:, :7] - q8[:-1, :7]).pow(2).sum()
+                tot = tot + smooth * (q8[1:, :self.fi] - q8[:-1, :self.fi]).pow(2).sum()
             if getattr(self, "rec", None) is not None and (it % 4 == 0 or it == iters - 1):   # optimisation video
                 self.rec.append(dict(it=it, iters=iters, frames=list(frames), q=self.full_q(q8.detach()).cpu().numpy(),
                                      base=base.detach().cpu().numpy(), L=L.detach().cpu().numpy()))
@@ -202,7 +210,7 @@ class RobotFitter:
         single = self.views is None or self.views.V == 1
         if single:                       # one view: weaker evidence, search wider
             n_yaw = 12
-        ready = torch.tensor(PANDA_READY[:8], device=self.dev)
+        ready = torch.tensor(self.robot.ready[:self.k], device=self.dev)
         if self.known_base is not None:
             # calibrated rig: base pose known (camera-to-base extrinsics); express it in the plane parametrisation
             Tb = torch.as_tensor(self.known_base, dtype=torch.float32, device=self.dev)
@@ -213,8 +221,8 @@ class RobotFitter:
             H = 24
             yaw = yaw0.repeat(H)
             xy = xy0[None].repeat(H, 1)
-            q8 = ready[None].repeat(H, 1) + torch.randn(H, 8, generator=g).to(self.dev) * 0.4 * (torch.arange(H, device=self.dev) > 0)[:, None]
-            q8 = torch.max(torch.min(q8, self.hi[:8]), self.lo[:8])
+            q8 = ready[None].repeat(H, 1) + torch.randn(H, self.k, generator=g).to(self.dev) * 0.4 * (torch.arange(H, device=self.dev) > 0)[:, None]
+            q8 = torch.max(torch.min(q8, self.hi[:self.k]), self.lo[:self.k])
             yaw, xy, q8, L, ch, dl = self.optimise(yaw, xy, q8, [0] * H, iters=iters, opt_base=False)
             self.log(f"  known base (calibrated rig): frame-0 {H} joint hypotheses")
         else:
@@ -228,6 +236,8 @@ class RobotFitter:
             xy = torch.stack([h[1] for h in Hs])
             q8 = ready[None].repeat(len(Hs), 1)
             yaw, xy, q8, L, ch, dl = self.optimise(yaw, xy, q8, [0] * len(Hs), iters=iters)
+        if getattr(self, "sel_fn", None) is not None:      # extra selection cost (e.g. silhouette agreement)
+            L = L + self.sel_fn(q8, 0)
         b = int(L.argmin())
         self.log(f"  frame 0: {len(L)} hypotheses, best loss {L[b]:.4f} (chamfer {ch[b]:.4f}, depth {dl[b]:.4f}); "
                  f"median {L.median():.4f}  [{time.time() - t0:.1f}s]")
@@ -236,14 +246,20 @@ class RobotFitter:
         for t in range(1, T):
             inits = [qs[-1], ready]
             for _ in range(n_starts - 2):
-                z = torch.randn(8, generator=g).to(self.dev) * 0.35
-                z[7] = torch.rand(1, generator=g).item() * 0.04 - qs[-1][7]
+                z = torch.randn(self.k, generator=g).to(self.dev) * 0.35
+                z[self.fi] = torch.rand(1, generator=g).item() * float(self.hi[self.fi]) - qs[-1][self.fi]
                 inits.append(qs[-1] + z)
+            for _ in range(int(__import__("os").environ.get("FRAME_RESTARTS", 0))):   # sparse keyframes: global starts too
+                z = torch.randn(self.k, generator=g).to(self.dev) * 0.6
+                z[self.fi] = torch.rand(1, generator=g).item() * float(self.hi[self.fi]) - ready[self.fi]
+                inits.append(ready + z)
             Q = torch.stack(inits)
-            Q = torch.max(torch.min(Q, self.hi[:8]), self.lo[:8])
+            Q = torch.max(torch.min(Q, self.hi[:self.k]), self.lo[:self.k])
             n = len(Q)
             _, _, Q, L, ch, dl = self.optimise(yaw.repeat(n), xy.repeat(n, 1), Q, [t] * n, iters=iters,
                                                opt_base=False)
+            if getattr(self, "sel_fn", None) is not None:
+                L = L + self.sel_fn(Q, t)
             b = int(L.argmin())
             qs.append(Q[b])
             self.log(f"  frame {t}: best loss {L[b]:.4f} (chamfer {ch[b]:.4f}, depth {dl[b]:.4f})  [{time.time() - t0:.1f}s]")
@@ -252,15 +268,19 @@ class RobotFitter:
         with torch.no_grad():
             for t in range(T):
                 Lt, _, _ = self.loss(qs[t][None], self.base_T(yaw, xy), [t], 1.0, 0.01)
+                if getattr(self, "sel_fn", None) is not None:
+                    Lt = Lt + self.sel_fn(qs[t][None], t)
                 Lf.append(float(Lt))
         for t in range(T - 2, -1, -1):
             inits = [qs[t], qs[t + 1]]
             for _ in range(4):
-                inits.append(qs[t + 1] + torch.randn(8, generator=g).to(self.dev) * 0.15)
-            Qi = torch.max(torch.min(torch.stack(inits), self.hi[:8]), self.lo[:8])
+                inits.append(qs[t + 1] + torch.randn(self.k, generator=g).to(self.dev) * 0.15)
+            Qi = torch.max(torch.min(torch.stack(inits), self.hi[:self.k]), self.lo[:self.k])
             n = len(Qi)
             _, _, Qi, Li, _, _ = self.optimise(yaw.repeat(n), xy.repeat(n, 1), Qi, [t] * n, iters=iters // 2,
                                                opt_base=False, s_sched=(0.02, 0.01))
+            if getattr(self, "sel_fn", None) is not None:
+                Li = Li + self.sel_fn(Qi, t)
             b = int(Li.argmin())
             if float(Li[b]) < Lf[t] - 1e-4:
                 if (Qi[b] - qs[t]).abs().max() > 0.05:

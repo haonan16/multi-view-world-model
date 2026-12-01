@@ -4,7 +4,6 @@ Only what's needed for fitting: a kinematic tree of fixed / revolute / prismatic
 visual meshes per link (any trimesh-loadable file), surface samples with normals.
 """
 import math
-import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -12,7 +11,7 @@ import numpy as np
 import torch
 import trimesh
 
-PANDA_URDF = os.environ.get("AR_PANDA_URDF", "/n/lab_storage/ydu_lab/akiruga/.conda/envs/maniskill/lib/python3.10/site-packages/mani_skill/assets/robots/panda/panda_v2.urdf")
+PANDA_URDF = "/n/lab_storage/ydu_lab/akiruga/.conda/envs/maniskill/lib/python3.10/site-packages/mani_skill/assets/robots/panda/panda_v2.urdf"
 
 
 def rpy_to_R(r, p, y):
@@ -61,8 +60,11 @@ def R_to_rotvec(R):
 
 
 class URDFRobot:
-    def __init__(self, urdf=PANDA_URDF, n_pts_per_m2=60000, min_pts=150, device="cuda", mimic_fingers=True):
+    def __init__(self, urdf=PANDA_URDF, n_pts_per_m2=60000, min_pts=150, device="cuda", mimic_fingers=True,
+                 ready=None, hand_link="panda_hand", tcp_off=0.1034):
         self.urdf = Path(urdf)
+        self.ready = list(ready) if ready is not None else list(PANDA_READY)   # arm joints + 2 fingers
+        self.hand_link, self.tcp_off = hand_link, tcp_off
         root = ET.parse(urdf).getroot()
         self.links, self.joints = [], []
         self.visual = {}
@@ -168,3 +170,19 @@ class URDFRobot:
 
 
 PANDA_READY = [0.0, np.pi / 8, 0, -np.pi * 5 / 8, 0, np.pi * 3 / 4, np.pi / 4, 0.04, 0.04]
+
+
+UR5_URDF = str(Path(__file__).resolve().parent.parent / "robots/ur5_gripper.urdf")
+RIZON4_URDF = str(Path(__file__).resolve().parent.parent / "robots/rizon4_gripper.urdf")
+ROBOTS = {   # RH20T cfg -> (urdf, ready pose: arm joints + 2 fingers)
+    1: (RIZON4_URDF, [0.0, -0.69813, 0.0, 1.570796, 0.0, 0.69813, 0.0, 0.04, 0.04]),   # flexiv_description initial_positions
+    5: (PANDA_URDF, PANDA_READY),
+    4: (UR5_URDF, [0.0, -1.5708, 1.5708, -1.5708, -1.5708, 0.0, 0.04, 0.04]),           # standard UR home (elbow up, tool down)
+}
+
+
+def robot_for(meta, **kw):
+    """URDFRobot for an episode meta dict with 'episode' (RH20T name, cfg parsed from it)."""
+    cfg = int(str(meta["episode"]).split("cfg_")[1][:4])
+    urdf, ready = ROBOTS[cfg]
+    return URDFRobot(urdf, ready=ready, **kw)

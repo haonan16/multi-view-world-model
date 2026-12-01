@@ -54,16 +54,34 @@ def log(s):
     logf.write(s + "\n"); logf.flush()
 
 
-robot = URDFRobot(n_pts_per_m2=20000)                 # fitting + metrics (~18k surface samples)
+_meta_f = ROOT / "real/v2" / a.episode / "meta.json"
+if _meta_f.exists() and "cfg_" in json.load(open(_meta_f)).get("episode", ""):
+    from artirecon.robot import robot_for
+    robot = robot_for(json.load(open(_meta_f)), n_pts_per_m2=20000)
+else:
+    robot = URDFRobot(n_pts_per_m2=20000)                 # fitting + metrics (~18k surface samples)
+NA = robot.dof - 2                                         # arm joints
 obs = load_real("v2/" + EP)
 gts = obs.meta["gt_states"]
+if os.environ.get("FG_MASK"):            # robot-mask foreground (kitchens): SAM 3 masks of the robot prompt, dilated 3 px
+    import cv2 as _cv2
+    _p = os.environ.get("FG_PROMPT", "robot arm")
+    _sm = Sam3Masks(ROOT / "real/v2" / EP / os.environ["FG_MASK"], obs.rgb.shape[2], obs.rgb.shape[3])
+    obs.fg_mask = np.zeros(obs.depth.shape, bool)
+    for _t in range(obs.T):
+        for _v in range(obs.V):
+            for _i in _sm.ids(_p, _t, _v):
+                if _sm.score[_i] > 0.4:
+                    obs.fg_mask[_t, _v] |= _sm.mask(_i)
+            obs.fg_mask[_t, _v] = _cv2.dilate(obs.fg_mask[_t, _v].astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
 log(f"=== {EP}  T={obs.T} V={obs.V}  task: {json.load(open(ROOT / 'real/v2' / EP / 'meta.json'))['task']}")
 
 
-def recal(obs):
-    """6-DoF per-camera refinement against the URDF at the logged joints (calibration target)."""
+def recal(obs, q_use=None):
+    """6-DoF per-camera refinement against the URDF at the logged joints (calibration target), or, with q_use, at
+    the FITTED joints (joint-free self-calibration: no recorded robot state is used)."""
     with torch.no_grad():
-        q = torch.tensor(np.stack([g["q"] for g in gts]), dtype=torch.float32, device="cuda")
+        q = torch.tensor(np.stack([g["q"] for g in gts]) if q_use is None else q_use, dtype=torch.float32, device="cuda")
         P, _ = robot.surface(q, torch.eye(4, device="cuda")[None].expand(len(q), 4, 4))
     o = copy.copy(obs); o.c2w = obs.c2w.copy()
     rep = {}
@@ -122,28 +140,76 @@ def robot_metrics(rob):
     qgt = np.stack([g["q"] for g in gts])
     return dict(robot_surface_mm=(e.mean(1) * 1000).cpu().numpy().tolist(),
                 gripper_surface_mm=(e[:, hand].mean(1) * 1000).cpu().numpy().tolist(),
-                joint_err_deg=np.degrees(np.abs(rob["q"][:, :7] - qgt[:, :7])).mean(1).tolist(),
-                finger_err_mm=(np.abs(rob["q"][:, 7] - qgt[:, 7]) * 1000).tolist(),
+                joint_err_deg=np.degrees(np.abs(rob["q"][:, :NA] - qgt[:, :NA])).mean(1).tolist(),
+                finger_err_mm=(np.abs(rob["q"][:, NA] - qgt[:, NA]) * 1000).tolist(),
                 base_err_mm=float(np.linalg.norm(rob["base"][:3, 3]) * 1000))
 
 
 t_start = time.time()
-rp = ROOT / "results" / "real_v2" / EP / "robot.pkl"          # shared by tagged (e.g. held-out) runs
+rp = (OUT if os.environ.get("OWN_ROBOT") else ROOT / "results" / "real_v2" / EP) / "robot.pkl"   # shared by tagged runs unless OWN_ROBOT
 if a.stage in ("robot", "all") or not rp.exists():
     t0 = time.time()
     o, rep = (obs, {}) if a.no_recal else recal(obs)
-    S, _, noise = table_calibrate(o, log=log)
-    o = copy.copy(o); o.depth = o.depth * S[:, :, None, None].astype(np.float32)
-    offs, nrm = table_calibrate.offsets
-    o.c2w = o.c2w.copy()
-    for v in range(o.V):
-        o.c2w[v][:3, 3] -= offs[v] * nrm
-    prep = prepare(o, fg_thr=max(0.008, 3 * noise))
-    rf = RobotFitter(o, prep, robot, log=log, calib=True, known_base=np.eye(4))
-    rob = rf.run()
-    if rob.get("depth_scale") is not None:
-        o.depth = o.depth * rob["depth_scale"][:, :, None, None].astype(np.float32)
+    n_self = int(os.environ.get("SELF_RECAL", 0))       # joint-free: fit -> cameras vs FITTED robot -> refit
+    for it_self in range(n_self + 1):
+        if it_self > 0:
+            o, rep = recal(obs, q_use=rob["q"])
+            log(f"  self-calibration round {it_self}")
+        S, _, noise = table_calibrate(o, log=log)
+        o = copy.copy(o); o.depth = o.depth * S[:, :, None, None].astype(np.float32)
+        offs, nrm = table_calibrate.offsets
+        o.c2w = o.c2w.copy()
+        for v in range(o.V):
+            o.c2w[v][:3, 3] -= offs[v] * nrm
         prep = prepare(o, fg_thr=max(0.008, 3 * noise))
+        rf = RobotFitter(o, prep, robot, log=log, calib=True, known_base=None if os.environ.get('BASE_SEARCH') else np.eye(4))
+        if os.environ.get("SIL_SELECT"):
+            # candidate selection by silhouette agreement with SAM 3 'robot arm' masks (depth alone is ambiguous with
+            # estimated depth): cost = w * mean over views [robot points outside the mask + mask not covered]
+            import cv2 as _cv2
+            _sm = Sam3Masks(ROOT / "real/v2" / EP / "sam3.npz", obs.rgb.shape[2], obs.rgb.shape[3])
+            _H, _W = obs.rgb.shape[2], obs.rgb.shape[3]
+            _SIL = {}
+            for _t in range(obs.T):
+                for _v in range(obs.V):
+                    _M = np.zeros((_H, _W), bool)
+                    for _i in _sm.ids("robot arm", _t, _v):
+                        if _sm.score[_i] > 0.4:
+                            _M |= _sm.mask(_i)
+                    if _M.sum() > 300:
+                        _SIL[(_t, _v)] = (torch.as_tensor(_cv2.distanceTransform((~_M).astype(np.uint8), _cv2.DIST_L2, 3), device="cuda"),
+                                          torch.as_tensor(_M, device="cuda"))
+            _w = float(os.environ["SIL_SELECT"])
+
+            def _sel(Q8, t):
+                with torch.no_grad():
+                    q = rf.full_q(Q8)
+                    P, _ = robot.surface(q, torch.eye(4, device="cuda")[None].expand(len(q), 4, 4))   # calibrated: base = world
+                    u, v, z = rf.views.project(P)
+                    cost = torch.zeros(len(q), device="cuda"); nv = 0
+                    for vv in range(obs.V):
+                        if (t, vv) not in _SIL:
+                            continue
+                        dt, M = _SIL[(t, vv)]
+                        ui, vi = u[:, vv].round().long(), v[:, vv].round().long()
+                        ins = (ui >= 0) & (ui < _W) & (vi >= 0) & (vi < _H) & (z[:, vv] > 0.05)
+                        uc, vc = ui.clamp(0, _W - 1), vi.clamp(0, _H - 1)
+                        out = ((dt[vc, uc] > 4) & ins).float().sum(1) / ins.float().sum(1).clamp(min=1)
+                        cov = torch.zeros(len(q), device="cuda")
+                        ys, xs = torch.nonzero(M, as_tuple=True)
+                        sel = torch.randperm(len(ys), device="cuda")[:400]
+                        for b in range(len(q)):
+                            occ = torch.zeros(_H // 4 + 1, _W // 4 + 1, dtype=torch.bool, device="cuda")
+                            occ[vc[b][ins[b]] // 4, uc[b][ins[b]] // 4] = True
+                            occ = torch.nn.functional.max_pool2d(occ[None, None].float(), 3, 1, 1)[0, 0] > 0
+                            cov[b] = occ[ys[sel] // 4, xs[sel] // 4].float().mean()
+                        cost += out + (1 - cov); nv += 1
+                    return _w * cost / max(nv, 1)
+            rf.sel_fn = _sel
+        rob = rf.run()
+        if rob.get("depth_scale") is not None:
+            o.depth = o.depth * rob["depth_scale"][:, :, None, None].astype(np.float32)
+            prep = prepare(o, fg_thr=max(0.008, 3 * noise))
     rm = robot_metrics(rob)
     log(f"  robot: {np.mean(rm['robot_surface_mm']):.1f} mm (gripper {np.mean(rm['gripper_surface_mm']):.1f}, "
         f"joints {np.mean(rm['joint_err_deg']):.2f} deg)  [{time.time() - t0:.0f}s]")
@@ -202,7 +268,7 @@ crops = {}
 nobj = len(objs)
 from artirecon.splat import render_points
 import trimesh
-rob_dense = URDFRobot(n_pts_per_m2=250000)
+rob_dense = URDFRobot(robot.urdf, ready=robot.ready, n_pts_per_m2=250000)
 with torch.no_grad():
     RP, RN = rob_dense.surface(torch.as_tensor(rob["q"], dtype=torch.float32, device="cuda"),
                                torch.as_tensor(rob["base"], dtype=torch.float32, device="cuda")[None].expand(T, 4, 4))
