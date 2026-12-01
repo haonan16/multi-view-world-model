@@ -64,7 +64,7 @@ for name, src in zip(args[::2], args[1::2]):
              gripper_width_mm=np.zeros(T, np.float32), frame_idx=np.zeros((T, V), np.int64))
     a = A[name]
     objs = [] if not a.get("uv") else [dict(name="target", prompt=a["target"], role="moved" if a["type"] in ("carry", "push", "slide", "hinge") else "static",
-                 shape="box", hint=dict(t=0, v=0, uv=a["uv"]))]   # no click: robot only
+                 shape="box", hint=dict(t=0, v=a.get("view", 0), uv=a["uv"]))]   # no click: robot only
     if a.get("dest"):
         objs.append(dict(name="dest", prompt=a["dest"], role="static", shape="box", hint=dict(t=0, v=0, uv=a["dest_uv"])))
     prompts = ["robot arm"] + [x["prompt"] for x in objs]

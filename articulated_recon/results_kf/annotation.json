@@ -42,17 +42,23 @@
   ]
  },
  "strict_rh20t_3": {
-  "target": "water tap",
-  "uv": null,
-  "type": "touch"
+  "target": "water faucet",
+  "uv": [
+   295,
+   80
+  ],
+  "type": "touch",
+  "view": 3,
+  "note": "faucet visible in view 3 (keyframe 0), not in the input view"
  },
  "strict_rh20t_4": {
   "target": "microwave",
   "uv": [
-   330,
-   200
+   380,
+   110
   ],
-  "type": "hinge"
+  "type": "hinge",
+  "view": 0
  },
  "strict_rh20t_5": {
   "target": "red button",
