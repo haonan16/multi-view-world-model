@@ -87,8 +87,9 @@ for name in sys.argv[1:]:
             kr = int(np.argmin(dr)); rep["release_approach_mm"] = float(dr[kr] * 1000); rep["release_k"] = kr
             qn[kr] = ik(q[kr], base, dtop)
         else:                                                   # no destination: set it down on the table below the hand
-            kr = T - 1
             pn, pd = F["plane"]; pn = np.asarray(pn, float)
+            hh = tc @ pn + pd; hh[:kg + 1] = np.inf
+            kr = int(np.argmin(hh)) if np.isfinite(hh).any() else T - 1   # where the predicted hand comes lowest after the grasp
             hpos = tc[kr]; drop = hpos - (hpos @ pn + pd - ext[2] / 2) * pn
             rep["release_on_table_drop_mm"] = float(np.linalg.norm(hpos - drop) * 1000); rep["release_k"] = kr
             qn[kr] = ik(q[kr], base, drop)
