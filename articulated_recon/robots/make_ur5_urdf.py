@@ -21,26 +21,20 @@ src = re.sub(r'<link name="base">.*?</link>', "", src, flags=re.S)
 src = re.sub(r'<joint name="base_link-base_fixed_joint".*?</joint>', "", src, flags=re.S)
 src = re.sub(r'package://example-robot-data/robots/ur_description/meshes/ur5/visual/(\w+)\.dae',
              lambda m: str(ER / f"meshes/ur5/collision/{m.group(1)}.stl"), src)
-# gripper meshes
-(OUT / "meshes").mkdir(exist_ok=True)
-trimesh.creation.box((0.09, 0.06, 0.215), trimesh.transformations.translation_matrix([0, 0, -0.0495])).export(OUT / "meshes/palm.stl")   # coupling + body, tool0 .. hand+0.058
-trimesh.creation.box((0.02, 0.015, 0.05), trimesh.transformations.translation_matrix([0, 0.0075, 0.025])).export(OUT / "meshes/finger_l.stl")
-trimesh.creation.box((0.02, 0.015, 0.05), trimesh.transformations.translation_matrix([0, -0.0075, 0.025])).export(OUT / "meshes/finger_r.stl")
-add = f"""
+# gripper: Robotiq 2F-85 (RH20T cfg4, rh20t_api configs.json), body from ros-industrial/robotiq
+sys_path = str(OUT)
+import sys as _s; _s.path.insert(0, sys_path)
+from make_gripper import add_gripper
+RQ = "/n/lab_storage/ydu_lab/Lab/akiruga/ext/robots/robotiq/robotiq_2f_85_gripper_visualization/meshes/collision/robotiq_arg2f_85_base_link.stl"
+src = src.replace("</robot>", """
   <link name="rh20t_base"/>
   <joint name="rh20t_base_joint" type="fixed">
     <parent link="rh20t_base"/><child link="base_link"/><origin rpy="0 0 0" xyz="0 0 0"/>
   </joint>
-  <link name="panda_hand"><visual><geometry><mesh filename="{OUT / 'meshes/palm.stl'}"/></geometry></visual></link>
-  <joint name="hand_joint" type="fixed"><parent link="tool0"/><child link="panda_hand"/><origin rpy="0 0 0" xyz="0 0 0.1566"/></joint>
-  <link name="panda_leftfinger"><visual><geometry><mesh filename="{OUT / 'meshes/finger_l.stl'}"/></geometry></visual></link>
-  <link name="panda_rightfinger"><visual><geometry><mesh filename="{OUT / 'meshes/finger_r.stl'}"/></geometry></visual></link>
-  <joint name="panda_finger_joint1" type="prismatic"><parent link="panda_hand"/><child link="panda_leftfinger"/>
-    <origin rpy="0 0 0" xyz="0 0 0.0584"/><axis xyz="0 1 0"/><limit effort="100" lower="0.0" upper="0.04" velocity="0.2"/></joint>
-  <joint name="panda_finger_joint2" type="prismatic"><parent link="panda_hand"/><child link="panda_rightfinger"/>
-    <origin rpy="0 0 0" xyz="0 0 0.0584"/><axis xyz="0 -1 0"/><limit effort="100" lower="0.0" upper="0.04" velocity="0.2"/></joint>
-</robot>"""
-src = src.replace("</robot>", add)
+</robot>""")
+src, info = add_gripper(src, "tool0", 0.26, RQ, 1.0, "robotiq85")
+print("gripper", info)
+
 (OUT / "ur5_gripper.urdf").write_text(src)
 # smoke test
 import sys

@@ -28,20 +28,13 @@ for j in list(root.findall("joint")):
     if j.get("name") == "base_joint":
         root.remove(j)
 src = ET.tostring(root, encoding="unicode")
-(OUT / "meshes").mkdir(exist_ok=True)
-hand_z = TCP_LEN - 0.1034                                     # flange -> panda_hand
-trimesh.creation.box((0.09, 0.07, hand_z + 0.058), trimesh.transformations.translation_matrix([0, 0, (0.058 - hand_z) / 2])).export(OUT / "meshes/flexiv_palm.stl")
-add = f"""
-  <link name="panda_hand"><visual><geometry><mesh filename="{OUT / 'meshes/flexiv_palm.stl'}"/></geometry></visual></link>
-  <joint name="hand_joint" type="fixed"><parent link="flange"/><child link="panda_hand"/><origin rpy="0 0 0" xyz="0 0 {hand_z:.4f}"/></joint>
-  <link name="panda_leftfinger"><visual><geometry><mesh filename="{OUT / 'meshes/finger_l.stl'}"/></geometry></visual></link>
-  <link name="panda_rightfinger"><visual><geometry><mesh filename="{OUT / 'meshes/finger_r.stl'}"/></geometry></visual></link>
-  <joint name="panda_finger_joint1" type="prismatic"><parent link="panda_hand"/><child link="panda_leftfinger"/>
-    <origin rpy="0 0 0" xyz="0 0 0.0584"/><axis xyz="0 1 0"/><limit effort="100" lower="0.0" upper="0.04" velocity="0.2"/></joint>
-  <joint name="panda_finger_joint2" type="prismatic"><parent link="panda_hand"/><child link="panda_rightfinger"/>
-    <origin rpy="0 0 0" xyz="0 0 0.0584"/><axis xyz="0 -1 0"/><limit effort="100" lower="0.0" upper="0.04" velocity="0.2"/></joint>
-</robot>"""
-src = src.replace("</robot>", add)
+# gripper: Dahuan AG-95 (RH20T cfg1, rh20t_api configs.json), body from DH-Robotics/dh_gripper_ros (mm)
+sys.path.insert(0, str(OUT))
+from make_gripper import add_gripper
+AG = "/n/lab_storage/ydu_lab/Lab/akiruga/ext/robots/dh_gripper_ros/dh_robotics_ag95_gripper/dh_robotics_ag95_description/meshes/visual/base_link.STL"
+src, info = add_gripper(src, "flange", TCP_LEN, AG, 0.001, "ag95")
+print("gripper", info)
+
 (OUT / "rizon4_gripper.urdf").write_text(src)
 sys.path.insert(0, str(OUT.parent))
 import torch
