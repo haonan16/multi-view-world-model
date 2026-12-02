@@ -49,6 +49,7 @@ text(s, "1. Depth: Depth Anything 3 on the predicted views, with the given camer
         "7. Between keyframes: joint-space interpolation (every pose a valid robot configuration)", 0.6, 1.3, 12.3, 5.5, size=20)
 
 for name, title, note in [
+        ("kuka", "Grab the basketball, shoot it into the hoop (KUKA)", "prediction already close: grasp 33 mm, release 60 mm before completion; silhouette 0.58 → 0.58"),
         ("block", "Grab the block, place it at the marked spot (Flexiv)", "completion change: 6°"),
         ("go", "Play a Go stone (Flexiv)", "stone taken from the bowl, set down where the hand comes lowest; change 7°"),
         ("cups", "Stack the cups (Flexiv)", "change 11°"),
@@ -66,6 +67,7 @@ text(s, "the 7 predicted keyframes kept as history, 6 midpoints generated (diffu
 s = new_slide("Results (robot error vs recorded joints, not used by the fit)")
 table(s, [["sample", "robot", "real frames", "prediction", "approach before completion", "completed"],
           ["telephone", "Franka", "19 mm", "45 mm", "82 / 77 mm", "yes (9°)"],
+          ["basketball", "KUKA", "50 mm", "68 mm", "33 / 60 mm", "yes (small)"],
           ["block", "Flexiv", "49 mm", "57 mm", "99 mm", "yes (6°)"],
           ["Go stone", "Flexiv", "37 mm", "93 mm", "61 mm", "yes (7°)"],
           ["cups", "Flexiv", "50 mm", "120 mm", "87 / 102 mm", "yes (11°)"],
@@ -75,7 +77,7 @@ table(s, [["sample", "robot", "real frames", "prediction", "approach before comp
           ["button", "Franka", "39 mm", "45 mm", "339 mm", "forced"],
           ["tap", "Flexiv", "82 mm", "105 mm", "236 mm", "forced"],
           ["close microwave", "Flexiv", "94 mm", "147 mm", "–", "target not found"]],
-      col_w=[2.3, 1.4, 1.6, 1.6, 3.2, 2.2], size=15, row_h=0.42)
+      col_w=[2.3, 1.4, 1.6, 1.6, 3.2, 2.2], size=14, row_h=0.39)
 
 s = new_slide("What limits robot accuracy")
 table(s, [["test", "result"],
@@ -92,7 +94,7 @@ text(s, "joint-free floor on real RH20T ≈ 13–15 mm; planner samples 37–137
 s = new_slide("Not done")
 text(s, "• Human demos (13 samples): hand = a point; needs a hand model (MANO licence)\n"
         "• Doors / taps: contact only; part motion not modelled\n"
-        "• KUKA sample (cfg7): robot model available (rh20t_api), not run\n"
+
         "• Button / tap predictions never reach the target: completion forces the action (flagged by\n"
         "  the silhouette drop 0.66 → 0.41)", 0.6, 1.3, 12.3, 5, size=22)
 
