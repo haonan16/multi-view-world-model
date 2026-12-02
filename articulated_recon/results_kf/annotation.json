@@ -248,5 +248,19 @@
    250
   ],
   "type": "slide"
+ },
+ "rh20t_9k13": {
+  "target": "telephone handset",
+  "uv": [
+   300,
+   95
+  ],
+  "type": "carry",
+  "dest": "telephone",
+  "dest_uv": [
+   220,
+   205
+  ],
+  "note": "13-keyframe infill of rh20t_9"
  }
 }
