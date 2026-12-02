@@ -147,13 +147,18 @@
  },
  "rh20t_12": {
   "target": "basketball",
-  "uv": null,
+  "uv": [
+   325,
+   160
+  ],
   "type": "carry",
   "dest": "basketball hoop",
   "dest_uv": [
    215,
    120
-  ]
+  ],
+  "view": 2,
+  "note": "basketball visible in view 2 at keyframe 0; hoop in view 0"
  },
  "rh20t_15": {
   "target": "wooden block",

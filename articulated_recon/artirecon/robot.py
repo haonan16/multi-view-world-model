@@ -173,10 +173,13 @@ PANDA_READY = [0.0, np.pi / 8, 0, -np.pi * 5 / 8, 0, np.pi * 3 / 4, np.pi / 4, 0
 
 
 UR5_URDF = str(Path(__file__).resolve().parent.parent / "robots/ur5_gripper.urdf")
+KUKA_URDF = str(Path(__file__).resolve().parent.parent / "robots/kuka_gripper.urdf")
 RIZON4_URDF = str(Path(__file__).resolve().parent.parent / "robots/rizon4_gripper.urdf")
 ROBOTS = {   # RH20T cfg -> (urdf, ready pose: arm joints + 2 fingers)
     1: (RIZON4_URDF, [0.0, -0.69813, 0.0, 1.570796, 0.0, 0.69813, 0.0, 0.04, 0.04]),   # flexiv_description initial_positions
     5: (PANDA_URDF, PANDA_READY),
+    7: (KUKA_URDF, [0.0, 0.6, 0.0, -1.4, 0.0, 1.1, 0.0, 0.04, 0.04]),                  # generic tool-down pose
+    6: (KUKA_URDF, [0.0, 0.6, 0.0, -1.4, 0.0, 1.1, 0.0, 0.04, 0.04]),
     4: (UR5_URDF, [0.0, -1.5708, 1.5708, -1.5708, -1.5708, 0.0, 0.04, 0.04]),           # standard UR home (elbow up, tool down)
 }
 

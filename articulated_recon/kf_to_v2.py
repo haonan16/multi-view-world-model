@@ -66,7 +66,7 @@ for name, src in zip(args[::2], args[1::2]):
     objs = [] if not a.get("uv") else [dict(name="target", prompt=a["target"], role="moved" if a["type"] in ("carry", "push", "slide", "hinge") else "static",
                  shape="box", hint=dict(t=0, v=a.get("view", 0), uv=a["uv"]))]   # no click: robot only
     if a.get("dest"):
-        objs.append(dict(name="dest", prompt=a["dest"], role="static", shape="box", hint=dict(t=0, v=0, uv=a["dest_uv"])))
+        objs.append(dict(name="dest", prompt=a["dest"], role="static", shape="box", hint=dict(t=0, v=a.get("dest_view", 0), uv=a["dest_uv"])))
     prompts = ["robot arm"] + [x["prompt"] for x in objs]
     json.dump(dict(task=m["instruction"], prompts=prompts, objects=objs, type=a["type"]), open(o / "ann.json", "w"), indent=1)
     json.dump(dict(episode=m["episode"], task=m["instruction"], src=src, planner_export=m.get("export_dir"),

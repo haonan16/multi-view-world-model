@@ -10,3 +10,4 @@
 | rh20t_3 | Flexiv | Stack the cups  [task_0040] | 68 / 103 | 98, 86 | 11° | completed |
 | rh20t_6 | Flexiv | Open the microwave door  [task_0079] | 96 / 140 | 197 | 13° | completed |
 | rh20t_15 | Flexiv | Grab the block and place it at the designated | 53 / 60 | 75 | 8° | completed |
+| rh20t_12 | KUKA iiwa | Grab a basketball and shoot it into the basket | 50 / 68 | 33, 60 | small | completed (silhouette 0.575 -> 0.582) |
