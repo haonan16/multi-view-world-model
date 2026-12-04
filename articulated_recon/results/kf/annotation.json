@@ -1,0 +1,807 @@
+{
+ "_doc": "agent annotation from the REAL input frame only (view 0, keyframe 0) + the instruction: target (name, click uv in 576x320), motion type (carry | press | touch | push | slide | hinge), destination (name, optional click)",
+ "strict_rh20t_0": {
+  "target": "knife",
+  "uv": [
+   255,
+   210
+  ],
+  "type": "carry",
+  "dest": "knife rack",
+  "dest_uv": [
+   235,
+   110
+  ]
+ },
+ "strict_rh20t_1": {
+  "target": "black bowl",
+  "uv": [
+   294,
+   215
+  ],
+  "type": "carry",
+  "dest": "go board",
+  "dest_uv": [
+   440,
+   150
+  ],
+  "carried_size": 0.022,
+  "note": "target = the bowl of black stones (a single stone is too small to segment); the carried item is a 2.2 cm stone from it"
+ },
+ "strict_rh20t_2": {
+  "target": "wooden block",
+  "uv": [
+   230,
+   195
+  ],
+  "type": "carry",
+  "dest": "piggy bank",
+  "dest_uv": [
+   90,
+   170
+  ]
+ },
+ "strict_rh20t_3": {
+  "target": "water faucet",
+  "uv": [
+   295,
+   80
+  ],
+  "type": "touch",
+  "view": 3,
+  "note": "faucet visible in view 3 (keyframe 0), not in the input view"
+ },
+ "strict_rh20t_4": {
+  "target": "microwave",
+  "uv": [
+   380,
+   110
+  ],
+  "type": "hinge",
+  "view": 0
+ },
+ "strict_rh20t_5": {
+  "target": "red button",
+  "uv": [
+   225,
+   148
+  ],
+  "type": "press"
+ },
+ "strict_rh20t_human_0": {
+  "target": "pen",
+  "uv": null,
+  "type": "carry",
+  "dest": "pen holder"
+ },
+ "strict_rh20t_human_1": {
+  "target": "sliding window",
+  "uv": [
+   259,
+   200
+  ],
+  "type": "slide"
+ },
+ "strict_rh20t_human_2": {
+  "target": "button",
+  "uv": [
+   240,
+   175
+  ],
+  "type": "press"
+ },
+ "strict_rh20t_human_3": {
+  "target": "napkin",
+  "uv": [
+   255,
+   200
+  ],
+  "type": "carry"
+ },
+ "strict_rh20t_human_4": {
+  "target": "toy block",
+  "uv": [
+   405,
+   195
+  ],
+  "type": "touch"
+ },
+ "strict_rh20t_human_5": {
+  "target": "wooden block",
+  "uv": [
+   280,
+   252
+  ],
+  "type": "carry",
+  "dest": "scale",
+  "dest_uv": [
+   275,
+   170
+  ]
+ },
+ "strict_rh20t_human_6": {
+  "target": "pool ball",
+  "uv": [
+   330,
+   150
+  ],
+  "type": "push"
+ },
+ "strict_rh20t_human_7": {
+  "target": "clock",
+  "uv": null,
+  "type": "touch"
+ },
+ "rh20t_0": {
+  "target": "wooden block",
+  "uv": [
+   230,
+   195
+  ],
+  "type": "carry",
+  "dest": "piggy bank",
+  "dest_uv": [
+   90,
+   170
+  ]
+ },
+ "rh20t_12": {
+  "target": "basketball",
+  "uv": [
+   325,
+   160
+  ],
+  "type": "carry",
+  "dest": "basketball hoop",
+  "dest_uv": [
+   215,
+   120
+  ],
+  "view": 2,
+  "note": "basketball visible in view 2 at keyframe 0; hoop in view 0"
+ },
+ "rh20t_15": {
+  "target": "wooden block",
+  "uv": [
+   180,
+   145
+  ],
+  "type": "carry",
+  "dest": "black dot",
+  "dest_uv": [
+   250,
+   190
+  ]
+ },
+ "rh20t_3": {
+  "target": "red cup",
+  "uv": [
+   230,
+   205
+  ],
+  "type": "carry",
+  "dest": "green cup",
+  "dest_uv": [
+   245,
+   250
+  ]
+ },
+ "rh20t_6": {
+  "target": "microwave",
+  "uv": [
+   330,
+   200
+  ],
+  "type": "hinge"
+ },
+ "rh20t_9": {
+  "target": "telephone handset",
+  "uv": [
+   300,
+   95
+  ],
+  "type": "carry",
+  "dest": "telephone",
+  "dest_uv": [
+   220,
+   205
+  ]
+ },
+ "rh20t_human_0": {
+  "target": "toilet paper roll",
+  "uv": [
+   175,
+   160
+  ],
+  "type": "carry",
+  "dest": "toilet paper holder",
+  "dest_uv": [
+   245,
+   265
+  ]
+ },
+ "rh20t_human_10": {
+  "target": "blue toy block",
+  "uv": [
+   259,
+   160
+  ],
+  "type": "carry",
+  "dest": "drawer",
+  "dest_uv": [
+   370,
+   90
+  ]
+ },
+ "rh20t_human_15": {
+  "target": "basketball",
+  "uv": [
+   240,
+   240
+  ],
+  "type": "carry",
+  "dest": "basketball hoop",
+  "dest_uv": [
+   235,
+   80
+  ]
+ },
+ "rh20t_human_5": {
+  "target": "drawer",
+  "uv": [
+   244,
+   250
+  ],
+  "type": "slide"
+ },
+ "rh20t_9k13": {
+  "target": "telephone handset",
+  "uv": [
+   300,
+   95
+  ],
+  "type": "carry",
+  "dest": "telephone",
+  "dest_uv": [
+   220,
+   205
+  ],
+  "note": "13-keyframe infill of rh20t_9"
+ },
+ "p_rh20t_2": {
+  "target": "wooden block",
+  "uv": [
+   265,
+   195
+  ],
+  "view": 0,
+  "type": "carry",
+  "note": "take the blocks out of the gift box: carry one block out, set down on the table"
+ },
+ "p_rh20t_human_8": {
+  "target": "button",
+  "uv": [
+   237,
+   150
+  ],
+  "view": 0,
+  "type": "press",
+  "note": "press the buttons: first (green) button"
+ },
+ "p_rh20t_1": {
+  "target": "orange block",
+  "uv": [
+   340,
+   122
+  ],
+  "type": "carry",
+  "view": 0
+ },
+ "p_rh20t_6": {
+  "target": "wooden block",
+  "uv": [
+   165,
+   145
+  ],
+  "type": "push",
+  "view": 0
+ },
+ "p_rh20t_7": {
+  "target": "cardboard box",
+  "uv": [
+   240,
+   200
+  ],
+  "type": "press",
+  "note": "cover the box: close the flaps (contact on the box top)",
+  "view": 0
+ },
+ "p_rh20t_12": {
+  "target": "tissue package",
+  "uv": [
+   240,
+   165
+  ],
+  "type": "carry",
+  "view": 0
+ },
+ "p_rh20t_13": {
+  "target": "red cup",
+  "uv": [
+   230,
+   175
+  ],
+  "type": "carry",
+  "dest": "green cup",
+  "dest_uv": [
+   240,
+   225
+  ],
+  "static": [
+   {
+    "prompt": "blue cup",
+    "uv": [
+     180,
+     205
+    ]
+   }
+  ],
+  "view": 0
+ },
+ "p_rh20t_16": {
+  "target": "wooden block",
+  "uv": [
+   195,
+   128
+  ],
+  "type": "carry",
+  "view": 0
+ },
+ "p_rh20t_19": {
+  "target": "pool cue",
+  "uv": [
+   245,
+   145
+  ],
+  "type": "push",
+  "static": [
+   {
+    "prompt": "pool table",
+    "uv": [
+     250,
+     205
+    ]
+   }
+  ],
+  "view": 0
+ },
+ "p_rh20t_21": {
+  "target": "toilet paper roll",
+  "uv": [
+   205,
+   180
+  ],
+  "type": "carry",
+  "view": 0
+ },
+ "p_rh20t_22": {
+  "target": "orange block",
+  "uv": [
+   240,
+   245
+  ],
+  "type": "touch",
+  "static": [
+   {
+    "prompt": "picture frame",
+    "uv": [
+     255,
+     180
+    ]
+   }
+  ],
+  "view": 0
+ },
+ "p_rh20t_25": {
+  "target": "microwave",
+  "uv": [
+   440,
+   140
+  ],
+  "type": "hinge",
+  "note": "open the microwave door: body + door panel, 1-DoF hinge",
+  "view": 0
+ },
+ "p_rh20t_49": {
+  "target": "drum",
+  "uv": [
+   265,
+   190
+  ],
+  "type": "press",
+  "note": "play the drum: strike the drum head",
+  "view": 0
+ },
+ "p_rh20t_50": {
+  "target": "basketball",
+  "uv": [
+   325,
+   160
+  ],
+  "view": 2,
+  "type": "carry",
+  "dest": "basketball hoop",
+  "dest_uv": [
+   215,
+   110
+  ]
+ },
+ "p_rh20t_51": {
+  "target": "jenga tower",
+  "uv": [
+   255,
+   160
+  ],
+  "type": "touch",
+  "view": 0
+ },
+ "p_rh20t_53": {
+  "target": "small cube",
+  "uv": [
+   265,
+   190
+  ],
+  "type": "push",
+  "view": 0
+ },
+ "p_rh20t_54": {
+  "target": "glass cup",
+  "uv": [
+   185,
+   165
+  ],
+  "type": "carry",
+  "static": [
+   {
+    "prompt": "cup rack",
+    "uv": [
+     212,
+     185
+    ]
+   }
+  ],
+  "view": 0
+ },
+ "p_rh20t_55": {
+  "target": "small block",
+  "uv": [
+   240,
+   175
+  ],
+  "type": "carry",
+  "view": 0
+ },
+ "p_rh20t_56": {
+  "target": "jenga tower",
+  "uv": [
+   245,
+   135
+  ],
+  "type": "touch",
+  "view": 0
+ },
+ "p_rh20t_57": {
+  "target": "pen",
+  "uv": [
+   240,
+   150
+  ],
+  "type": "carry",
+  "dest": "black clamp",
+  "dest_uv": [
+   390,
+   170
+  ],
+  "view": 0
+ },
+ "p_rh20t_63": {
+  "target": "wooden block",
+  "uv": [
+   180,
+   120
+  ],
+  "type": "carry",
+  "dest": "black dot",
+  "dest_uv": [
+   250,
+   165
+  ],
+  "view": 0
+ },
+ "p_rh20t_human_0": {
+  "target": "toilet paper roll",
+  "uv": [
+   175,
+   135
+  ],
+  "type": "carry",
+  "dest": "toilet paper holder",
+  "dest_uv": [
+   245,
+   240
+  ],
+  "view": 0
+ },
+ "p_rh20t_human_1": {
+  "target": "white box",
+  "uv": [
+   365,
+   70
+  ],
+  "type": "slide",
+  "note": "push and close the drawer",
+  "view": 0
+ },
+ "p_rh20t_human_6": {
+  "target": "black clamp",
+  "uv": [
+   195,
+   155
+  ],
+  "type": "touch",
+  "view": 0
+ },
+ "p_rh20t_human_7": {
+  "target": "jenga tower",
+  "uv": [
+   325,
+   140
+  ],
+  "type": "touch",
+  "view": 0
+ },
+ "p_rh20t_human_9": {
+  "target": "glass cup",
+  "uv": [
+   275,
+   135
+  ],
+  "type": "carry",
+  "dest": "glass cup",
+  "dest_uv": [
+   262,
+   92
+  ],
+  "view": 0
+ },
+ "p_rh20t_human_10": {
+  "target": "lamp base",
+  "uv": [
+   240,
+   165
+  ],
+  "type": "press",
+  "view": 0
+ },
+ "p_rh20t_human_11": {
+  "target": "glass beaker",
+  "uv": [
+   265,
+   160
+  ],
+  "type": "touch",
+  "view": 0
+ },
+ "p_rh20t_human_12": {
+  "target": "rotary phone",
+  "uv": [
+   390,
+   120
+  ],
+  "type": "press",
+  "view": 0
+ },
+ "p_rh20t_human_14": {
+  "target": "cardboard box",
+  "uv": [
+   300,
+   170
+  ],
+  "type": "press",
+  "view": 0
+ },
+ "p_rh20t_human_16": {
+  "target": "toilet paper roll",
+  "uv": [
+   285,
+   125
+  ],
+  "type": "carry",
+  "dest": "toilet paper holder",
+  "dest_uv": [
+   282,
+   175
+  ],
+  "view": 0
+ },
+ "p_rh20t_human_17": {
+  "target": "wooden block",
+  "uv": [
+   200,
+   165
+  ],
+  "type": "carry",
+  "view": 0
+ },
+ "p_rh20t_human_19": {
+  "target": "cloth",
+  "uv": [
+   215,
+   95
+  ],
+  "type": "carry",
+  "view": 0
+ },
+ "p_rh20t_human_20": {
+  "target": "hanoi ring",
+  "uv": [
+   235,
+   135
+  ],
+  "type": "carry",
+  "view": 0
+ },
+ "p_rh20t_human_21": {
+  "target": "white box",
+  "uv": [
+   330,
+   200
+  ],
+  "type": "slide",
+  "note": "take something out of the drawer: open it",
+  "view": 0
+ },
+ "p_rh20t_human_22": {
+  "target": "plastic bag",
+  "uv": [
+   155,
+   215
+  ],
+  "type": "carry",
+  "view": 0
+ },
+ "p_rh20t_human_25": {
+  "target": "button",
+  "uv": [
+   215,
+   135
+  ],
+  "type": "press",
+  "view": 0
+ },
+ "p_rh20t_human_26": {
+  "target": "jar",
+  "uv": [
+   300,
+   190
+  ],
+  "type": "touch",
+  "view": 0
+ },
+ "p_rh20t_human_27": {
+  "target": "telephone handset",
+  "uv": [
+   190,
+   135
+  ],
+  "type": "carry",
+  "dest": "telephone",
+  "dest_uv": [
+   215,
+   190
+  ],
+  "view": 0
+ },
+ "p_rh20t_human_29": {
+  "target": "white box",
+  "uv": [
+   335,
+   190
+  ],
+  "type": "slide",
+  "note": "grasp the handle and close the drawer",
+  "view": 0
+ },
+ "p_rh20t_20": {
+  "target": "blue block",
+  "uv": [
+   195,
+   105
+  ],
+  "view": 0,
+  "type": "carry",
+  "dest": "baseplate",
+  "dest_uv": [
+   215,
+   190
+  ]
+ },
+ "p_rh20t_52": {
+  "target": "orange ring",
+  "uv": [
+   270,
+   175
+  ],
+  "view": 0,
+  "type": "carry"
+ },
+ "p_rh20t_human_13": {
+  "target": "wooden block",
+  "uv": [
+   225,
+   160
+  ],
+  "view": 0,
+  "type": "carry",
+  "static": [
+   {
+    "prompt": "cardboard box",
+    "uv": [
+     310,
+     135
+    ]
+   }
+  ]
+ },
+ "p_rh20t_human_18": {
+  "target": "green pipette tips",
+  "uv": [
+   245,
+   195
+  ],
+  "view": 0,
+  "type": "carry",
+  "dest": "pipette tip box",
+  "dest_uv": [
+   215,
+   130
+  ]
+ },
+ "p_rh20t_human_61": {
+  "target": "knife",
+  "uv": [
+   225,
+   235
+  ],
+  "view": 0,
+  "type": "carry",
+  "dest": "wooden rack",
+  "dest_uv": [
+   180,
+   125
+  ]
+ },
+ "p_rh20t_human_56": {
+  "target": "plate",
+  "uv": [
+   200,
+   100
+  ],
+  "view": 0,
+  "type": "carry"
+ },
+ "p_rh20t_human_53": {
+  "target": "yellow plate",
+  "uv": [
+   335,
+   240
+  ],
+  "view": 0,
+  "type": "carry",
+  "dest": "dish rack",
+  "dest_uv": [
+   285,
+   175
+  ]
+ }
+}

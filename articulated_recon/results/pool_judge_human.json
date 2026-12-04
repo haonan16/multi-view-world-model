@@ -1,0 +1,740 @@
+{
+ "rh20t_human_0": {
+  "episode": "task_0062_user_0010_scene_0006_cfg_0001_human",
+  "task": "Put the toilet paper on its holder",
+  "pred": [
+   0.5,
+   0.5,
+   0.5,
+   0.953
+  ],
+  "pred_mean": 0.613,
+  "gt": [
+   0.706,
+   0.438,
+   0.947,
+   0.706
+  ],
+  "gt_mean": 0.699
+ },
+ "rh20t_human_1": {
+  "episode": "task_0026_user_0016_scene_0006_cfg_0004_human",
+  "task": "Use the gripper to push and close the drawer",
+  "pred": [
+   0.133,
+   0.016,
+   0.731,
+   0.148
+  ],
+  "pred_mean": 0.257,
+  "gt": [
+   0.133,
+   0.593,
+   0.349,
+   0.053
+  ],
+  "gt_mean": 0.282
+ },
+ "rh20t_human_10": {
+  "episode": "task_0021_user_0016_scene_0006_cfg_0004_human",
+  "task": "Turn off the desk lamp by pressing the button",
+  "pred": [
+   0.068,
+   0.321,
+   0.562,
+   0.269
+  ],
+  "pred_mean": 0.305,
+  "gt": [
+   0.165,
+   0.085,
+   0.349,
+   0.119
+  ],
+  "gt_mean": 0.179
+ },
+ "rh20t_human_11": {
+  "episode": "task_0100_user_0014_scene_0005_cfg_0001_human",
+  "task": "Stir the beaker with a glass rod",
+  "pred": [
+   0.651,
+   0.029,
+   0.349,
+   0.349
+  ],
+  "pred_mean": 0.344,
+  "gt": [
+   0.033,
+   0.119,
+   0.042,
+   0.029
+  ],
+  "gt_mean": 0.056
+ },
+ "rh20t_human_12": {
+  "episode": "task_0086_user_0015_scene_0010_cfg_0004_human",
+  "task": "Dial a number on an old rotary phone",
+  "pred": [
+   0.047,
+   0.133,
+   0.023,
+   0.068
+  ],
+  "pred_mean": 0.068,
+  "gt": [
+   0.269,
+   0.033,
+   0.023,
+   0.023
+  ],
+  "gt_mean": 0.087
+ },
+ "rh20t_human_13": {
+  "episode": "task_0088_user_0015_scene_0010_cfg_0004_human",
+  "task": "Pick up and place an object with obstacles",
+  "pred": [
+   0.107,
+   0.133,
+   0.349,
+   0.593
+  ],
+  "pred_mean": 0.295,
+  "gt": [
+   0.023,
+   0.107,
+   0.469,
+   0.407
+  ],
+  "gt_mean": 0.251
+ },
+ "rh20t_human_14": {
+  "episode": "task_0031_user_0015_scene_0005_cfg_0001_human",
+  "task": "Cover the box",
+  "pred": [
+   0.378,
+   0.053,
+   0.02,
+   0.202
+  ],
+  "pred_mean": 0.163,
+  "gt": [
+   0.562,
+   0.294,
+   0.012,
+   0.018
+  ],
+  "gt_mean": 0.222
+ },
+ "rh20t_human_15": {
+  "episode": "task_0110_user_0010_scene_0006_cfg_0001_human",
+  "task": "Take the pencil out from the pencil sharpener",
+  "pred": [
+   0.026,
+   0.085,
+   0.01,
+   0.068
+  ],
+  "pred_mean": 0.047,
+  "gt": [
+   0.042,
+   0.107,
+   0.679,
+   0.119
+  ],
+  "gt_mean": 0.237
+ },
+ "rh20t_human_16": {
+  "episode": "task_0062_user_0014_scene_0005_cfg_0001_human",
+  "task": "Put the toilet paper on its holder",
+  "pred": [
+   0.245,
+   0.651,
+   0.531,
+   0.924
+  ],
+  "pred_mean": 0.588,
+  "gt": [
+   0.378,
+   0.867,
+   0.915,
+   0.924
+  ],
+  "gt_mean": 0.771
+ },
+ "rh20t_human_17": {
+  "episode": "task_0035_user_0017_scene_0001_cfg_0004_human",
+  "task": "Pick up one small block",
+  "pred": [
+   0.622,
+   0.977,
+   0.053,
+   0.269
+  ],
+  "pred_mean": 0.48,
+  "gt": [
+   0.731,
+   0.94,
+   0.924,
+   0.531
+  ],
+  "gt_mean": 0.782
+ },
+ "rh20t_human_18": {
+  "episode": "task_0204_user_0010_scene_0006_cfg_0001_human",
+  "task": "Transfer all large pipette tips from one holder to another holder for large pipette tips",
+  "pred": [
+   0.321,
+   0.053,
+   0.245,
+   0.182
+  ],
+  "pred_mean": 0.2,
+  "gt": [
+   0.349,
+   0.06,
+   0.148,
+   0.223
+  ],
+  "gt_mean": 0.195
+ },
+ "rh20t_human_2": {
+  "episode": "task_0071_user_0014_scene_0005_cfg_0001_human",
+  "task": "Close a sliding window",
+  "pred": [
+   0.009,
+   0.119,
+   0.047,
+   0.076
+  ],
+  "pred_mean": 0.063,
+  "gt": [
+   0.018,
+   0.033,
+   0.042,
+   0.269
+  ],
+  "gt_mean": 0.091
+ },
+ "rh20t_human_3": {
+  "episode": "task_0075_user_0010_scene_0006_cfg_0001_human",
+  "task": "Finish setting up the starting position of a chessboard that is almost arranged",
+  "pred": [
+   0.202,
+   0.133,
+   0.076,
+   0.469
+  ],
+  "pred_mean": 0.22,
+  "gt": [
+   0.269,
+   0.119,
+   0.245,
+   0.378
+  ],
+  "gt_mean": 0.253
+ },
+ "rh20t_human_4": {
+  "episode": "task_0200_user_0010_scene_0006_cfg_0001_human",
+  "task": "Insert the tip of a large pipette into the holder for large pipette tips",
+  "pred": [
+   0.223,
+   0.294,
+   0.047,
+   0.037
+  ],
+  "pred_mean": 0.15,
+  "gt": [
+   0.148,
+   0.076,
+   0.068,
+   0.06
+  ],
+  "gt_mean": 0.088
+ },
+ "rh20t_human_5": {
+  "episode": "task_0078_user_0014_scene_0005_cfg_0001_human",
+  "task": "Close the microwave door",
+  "pred": [
+   0.531,
+   0.06,
+   0.009,
+   0.971
+  ],
+  "pred_mean": 0.393,
+  "gt": [
+   0.269,
+   0.165,
+   0.008,
+   0.562
+  ],
+  "gt_mean": 0.251
+ },
+ "rh20t_human_6": {
+  "episode": "task_0108_user_0014_scene_0005_cfg_0001_human",
+  "task": "Sharpen the pencil with a pencil sharpener",
+  "pred": [
+   0.026,
+   0.047,
+   0.033,
+   0.02
+  ],
+  "pred_mean": 0.032,
+  "gt": [
+   0.02,
+   0.047,
+   0.095,
+   0.068
+  ],
+  "gt_mean": 0.058
+ },
+ "rh20t_human_63": {
+  "episode": "task_0052_user_0014_scene_0005_cfg_0001_human",
+  "task": "Grab a basketball, release it and shoot it into the basket",
+  "pred": [
+   0.033,
+   0.562,
+   0.148,
+   0.915
+  ],
+  "pred_mean": 0.415,
+  "gt": [
+   0.095,
+   0.068,
+   0.5,
+   0.562
+  ],
+  "gt_mean": 0.306
+ },
+ "rh20t_human_7": {
+  "episode": "task_0018_user_0012_scene_0009_cfg_0001_human",
+  "task": "Play Jenga",
+  "pred": [
+   0.321,
+   0.182,
+   0.068,
+   0.042
+  ],
+  "pred_mean": 0.153,
+  "gt": [
+   0.148,
+   0.037,
+   0.245,
+   0.076
+  ],
+  "gt_mean": 0.127
+ },
+ "rh20t_human_8": {
+  "episode": "task_0003_user_0015_scene_0005_cfg_0001_human",
+  "task": "Press three buttons from left to right in sequence",
+  "pred": [
+   0.085,
+   0.107,
+   0.06,
+   0.026
+  ],
+  "pred_mean": 0.069,
+  "gt": [
+   0.133,
+   0.095,
+   0.068,
+   0.085
+  ],
+  "gt_mean": 0.095
+ },
+ "rh20t_human_9": {
+  "episode": "task_0039_user_0016_scene_0001_cfg_0001_human",
+  "task": "Pour the water from one cup into another empty cup",
+  "pred": [
+   0.294,
+   0.798,
+   0.378,
+   0.706
+  ],
+  "pred_mean": 0.544,
+  "gt": [
+   0.731,
+   0.562,
+   0.438,
+   0.407
+  ],
+  "gt_mean": 0.535
+ },
+ "rh20t_human_19": {
+  "episode": "task_0101_user_0010_scene_0006_cfg_0001_human",
+  "task": "Clean the table with a cloth",
+  "pred": [
+   0.294,
+   0.107,
+   0.469,
+   0.269
+  ],
+  "pred_mean": 0.285,
+  "gt": [
+   0.294,
+   0.223,
+   0.037,
+   0.755
+  ],
+  "gt_mean": 0.327
+ },
+ "rh20t_human_20": {
+  "episode": "task_0009_user_0015_scene_0005_cfg_0001_human",
+  "task": "Take out one Hanoi block and throw it aside",
+  "pred": [
+   0.321,
+   0.223,
+   0.018,
+   0.818
+  ],
+  "pred_mean": 0.345,
+  "gt": [
+   0.531,
+   0.321,
+   0.02,
+   0.119
+  ],
+  "gt_mean": 0.248
+ },
+ "rh20t_human_21": {
+  "episode": "task_0096_user_0015_scene_0010_cfg_0004_human",
+  "task": "Take something out of a drawer",
+  "pred": [
+   0.731,
+   0.731,
+   0.94,
+   0.223
+  ],
+  "pred_mean": 0.656,
+  "gt": [
+   0.777,
+   0.94,
+   0.94,
+   0.469
+  ],
+  "gt_mean": 0.781
+ },
+ "rh20t_human_22": {
+  "episode": "task_0044_user_0016_scene_0001_cfg_0001_human",
+  "task": "Pick up a bag of things",
+  "pred": [
+   0.706,
+   0.095,
+   0.378,
+   0.378
+  ],
+  "pred_mean": 0.389,
+  "gt": [
+   0.438,
+   0.378,
+   0.202,
+   0.321
+  ],
+  "gt_mean": 0.335
+ },
+ "rh20t_human_23": {
+  "episode": "task_0008_user_0010_scene_0007_cfg_0005_human",
+  "task": "Grab the block and place it at the designated location",
+  "pred": [
+   0.321,
+   0.5,
+   0.133,
+   0.107
+  ],
+  "pred_mean": 0.265,
+  "gt": [
+   0.349,
+   0.798,
+   0.245,
+   0.119
+  ],
+  "gt_mean": 0.378
+ },
+ "rh20t_human_24": {
+  "episode": "task_0201_user_0010_scene_0006_cfg_0001_human",
+  "task": "Insert the tip of a medium pipette into the holder for medium pipette tips",
+  "pred": [
+   0.182,
+   0.562,
+   0.562,
+   0.107
+  ],
+  "pred_mean": 0.353,
+  "gt": [
+   0.023,
+   0.085,
+   0.01,
+   0.269
+  ],
+  "gt_mean": 0.097
+ },
+ "rh20t_human_25": {
+  "episode": "task_0001_user_0014_scene_0010_cfg_0005_human",
+  "task": "Press the button from top to bottom",
+  "pred": [
+   0.068,
+   0.023,
+   0.012,
+   0.076
+  ],
+  "pred_mean": 0.045,
+  "gt": [
+   0.294,
+   0.037,
+   0.02,
+   0.068
+  ],
+  "gt_mean": 0.105
+ },
+ "rh20t_human_26": {
+  "episode": "task_0042_user_0016_scene_0001_cfg_0001_human",
+  "task": "Screw the lid onto the jar",
+  "pred": [
+   0.321,
+   0.294,
+   0.165,
+   0.378
+  ],
+  "pred_mean": 0.289,
+  "gt": [
+   0.085,
+   0.407,
+   0.294,
+   0.245
+  ],
+  "gt_mean": 0.258
+ },
+ "rh20t_human_27": {
+  "episode": "task_0010_user_0014_scene_0005_cfg_0001_human",
+  "task": "Place the handset of the telephone on the corresponding phone cradle",
+  "pred": [
+   0.622,
+   0.953,
+   0.593,
+   0.974
+  ],
+  "pred_mean": 0.785,
+  "gt": [
+   0.349,
+   0.905,
+   0.269,
+   0.967
+  ],
+  "gt_mean": 0.622
+ },
+ "rh20t_human_28": {
+  "episode": "task_0019_user_0014_scene_0005_cfg_0001_human",
+  "task": "Play the first move as black on the 3-4 point in the upper right corner of the Go board",
+  "pred": [
+   0.007,
+   0.002,
+   0.002,
+   0.223
+  ],
+  "pred_mean": 0.058,
+  "gt": [
+   0.731,
+   0.971,
+   0.835,
+   0.469
+  ],
+  "gt_mean": 0.752
+ },
+ "rh20t_human_29": {
+  "episode": "task_0028_user_0014_scene_0005_cfg_0001_human",
+  "task": "Grasp the handle and close the drawer",
+  "pred": [
+   0.002,
+   0.349,
+   0.042,
+   0.407
+  ],
+  "pred_mean": 0.2,
+  "gt": [
+   0.006,
+   0.294,
+   0.095,
+   0.011
+  ],
+  "gt_mean": 0.102
+ },
+ "rh20t_human_53": {
+  "episode": "task_0050_user_0015_scene_0005_cfg_0001_human",
+  "task": "Put the dish on the dish rack",
+  "pred": [
+   0.053,
+   0.777,
+   0.932,
+   0.469
+  ],
+  "pred_mean": 0.558,
+  "gt": [
+   0.095,
+   0.798,
+   0.5,
+   0.107
+  ],
+  "gt_mean": 0.375
+ },
+ "rh20t_human_54": {
+  "episode": "task_0081_user_0014_scene_0005_cfg_0001_human",
+  "task": "Unfold the leg of the glasses (with one hand)",
+  "pred": [
+   0.02,
+   0.269,
+   0.005,
+   0.095
+  ],
+  "pred_mean": 0.097,
+  "gt": [
+   0.133,
+   0.245,
+   0.148,
+   0.469
+  ],
+  "gt_mean": 0.249
+ },
+ "rh20t_human_55": {
+  "episode": "task_0086_user_0015_scene_0005_cfg_0001_human",
+  "task": "Dial a number on an old rotary phone",
+  "pred": [
+   0.245,
+   0.321,
+   0.119,
+   0.085
+  ],
+  "pred_mean": 0.193,
+  "gt": [
+   0.06,
+   0.02,
+   0.029,
+   0.037
+  ],
+  "gt_mean": 0.037
+ },
+ "rh20t_human_56": {
+  "episode": "task_0051_user_0010_scene_0006_cfg_0001_human",
+  "task": "Take the dish off the dish rack",
+  "pred": [
+   0.269,
+   0.593,
+   0.924,
+   0.622
+  ],
+  "pred_mean": 0.602,
+  "gt": [
+   0.378,
+   0.852,
+   0.94,
+   0.706
+  ],
+  "gt_mean": 0.719
+ },
+ "rh20t_human_57": {
+  "episode": "task_0024_user_0015_scene_0005_cfg_0001_human",
+  "task": "Turn off the power strip by pressing the button",
+  "pred": [
+   0.037,
+   0.06,
+   0.107,
+   0.029
+  ],
+  "pred_mean": 0.058,
+  "gt": [
+   0.223,
+   0.076,
+   0.047,
+   0.042
+  ],
+  "gt_mean": 0.097
+ },
+ "rh20t_human_58": {
+  "episode": "task_0001_user_0010_scene_0007_cfg_0005_human",
+  "task": "Press the button from top to bottom",
+  "pred": [
+   0.023,
+   0.026,
+   0.016,
+   0.042
+  ],
+  "pred_mean": 0.027,
+  "gt": [
+   0.182,
+   0.029,
+   0.053,
+   0.068
+  ],
+  "gt_mean": 0.083
+ },
+ "rh20t_human_59": {
+  "episode": "task_0212_user_0010_scene_0006_cfg_0001_human",
+  "task": "Transfer all small pipette tips from one rack to another holder for small pipette tips",
+  "pred": [
+   0.053,
+   0.018,
+   0.011,
+   0.095
+  ],
+  "pred_mean": 0.044,
+  "gt": [
+   0.06,
+   0.026,
+   0.06,
+   0.085
+  ],
+  "gt_mean": 0.058
+ },
+ "rh20t_human_60": {
+  "episode": "task_0067_user_0015_scene_0010_cfg_0004_human",
+  "task": "Press a button from top to bottom with obstacles",
+  "pred": [
+   0.133,
+   0.029,
+   0.005,
+   0.085
+  ],
+  "pred_mean": 0.063,
+  "gt": [
+   0.06,
+   0.018,
+   0.037,
+   0.042
+  ],
+  "gt_mean": 0.039
+ },
+ "rh20t_human_61": {
+  "episode": "task_0123_user_0014_scene_0005_cfg_0001_human",
+  "task": "Put the knife on the knife rack",
+  "pred": [
+   0.893,
+   0.731,
+   0.881,
+   0.777
+  ],
+  "pred_mean": 0.821,
+  "gt": [
+   0.932,
+   0.881,
+   0.706,
+   0.977
+  ],
+  "gt_mean": 0.874
+ },
+ "rh20t_human_62": {
+  "episode": "task_0105_user_0010_scene_0006_cfg_0001_human",
+  "task": "Put the object on the shelf",
+  "pred": [
+   0.269,
+   0.562,
+   0.06,
+   0.893
+  ],
+  "pred_mean": 0.446,
+  "gt": [
+   0.469,
+   0.469,
+   0.469,
+   0.915
+  ],
+  "gt_mean": 0.58
+ }
+}

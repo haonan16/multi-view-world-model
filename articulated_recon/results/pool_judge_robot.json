@@ -1,0 +1,882 @@
+{
+ "rh20t_0": {
+  "episode": "task_0072_user_0015_scene_0010_cfg_0004",
+  "task": "Drop coins into a piggy bank",
+  "pred": [
+   0.245,
+   0.029,
+   0.016,
+   0.182
+  ],
+  "pred_mean": 0.118,
+  "gt": [
+   0.133,
+   0.037,
+   0.047,
+   0.133
+  ],
+  "gt_mean": 0.088
+ },
+ "rh20t_1": {
+  "episode": "task_0004_user_0005_scene_0007_cfg_0001",
+  "task": "Pick up the small block on the left and move it to the right",
+  "pred": [
+   0.095,
+   0.026,
+   0.107,
+   0.932
+  ],
+  "pred_mean": 0.29,
+  "gt": [
+   0.438,
+   0.562,
+   0.06,
+   0.963
+  ],
+  "gt_mean": 0.506
+ },
+ "rh20t_10": {
+  "episode": "task_0124_user_0014_scene_0005_cfg_0001",
+  "task": "Push down the lever",
+  "pred": [
+   0.349,
+   0.798,
+   0.182,
+   0.622
+  ],
+  "pred_mean": 0.488,
+  "gt": [
+   0.321,
+   0.531,
+   0.593,
+   0.562
+  ],
+  "gt_mean": 0.502
+ },
+ "rh20t_11": {
+  "episode": "task_0094_user_0014_scene_0005_cfg_0001_human_2",
+  "task": "Open a box",
+  "pred": [
+   0.924,
+   0.986,
+   0.98,
+   0.469
+  ],
+  "pred_mean": 0.84,
+  "gt": [
+   0.593,
+   0.924,
+   0.531,
+   0.469
+  ],
+  "gt_mean": 0.629
+ },
+ "rh20t_2": {
+  "episode": "task_0061_user_0014_scene_0005_cfg_0001",
+  "task": "Take everything out of the gift box",
+  "pred": [
+   0.202,
+   0.378,
+   0.932,
+   0.133
+  ],
+  "pred_mean": 0.411,
+  "gt": [
+   0.165,
+   0.165,
+   0.407,
+   0.133
+  ],
+  "gt_mean": 0.217
+ },
+ "rh20t_3": {
+  "episode": "task_0007_user_0015_scene_0005_cfg_0001",
+  "task": "Hold a small block with the gripper and sweep it from left to right on the table",
+  "pred": [
+   0.294,
+   0.349,
+   0.223,
+   0.593
+  ],
+  "pred_mean": 0.365,
+  "gt": [
+   0.531,
+   0.321,
+   0.068,
+   0.731
+  ],
+  "gt_mean": 0.413
+ },
+ "rh20t_4": {
+  "episode": "task_0118_user_0010_scene_0007_cfg_0005",
+  "task": "Turn on the water tap",
+  "pred": [
+   0.016,
+   0.076,
+   0.042
+  ],
+  "pred_mean": 0.045,
+  "gt": [
+   0.014,
+   0.023,
+   0.133
+  ],
+  "gt_mean": 0.057
+ },
+ "rh20t_5": {
+  "episode": "task_0036_user_0010_scene_0007_cfg_0005",
+  "task": "Shake the test tube",
+  "pred": [
+   0.068,
+   0.06,
+   0.294,
+   0.085
+  ],
+  "pred_mean": 0.127,
+  "gt": [
+   0.068,
+   0.133,
+   0.531,
+   0.068
+  ],
+  "gt_mean": 0.2
+ },
+ "rh20t_6": {
+  "episode": "task_0006_user_0015_scene_0005_cfg_0001",
+  "task": "Use the gripper to push the small block from left to right",
+  "pred": [
+   0.438,
+   0.651,
+   0.5,
+   0.835
+  ],
+  "pred_mean": 0.606,
+  "gt": [
+   0.407,
+   0.562,
+   0.06,
+   0.562
+  ],
+  "gt_mean": 0.398
+ },
+ "rh20t_7": {
+  "episode": "task_0031_user_0015_scene_0005_cfg_0001",
+  "task": "Cover the box",
+  "pred": [
+   0.777,
+   0.679,
+   0.095,
+   0.622
+  ],
+  "pred_mean": 0.544,
+  "gt": [
+   0.622,
+   0.294,
+   0.042,
+   0.06
+  ],
+  "gt_mean": 0.255
+ },
+ "rh20t_8": {
+  "episode": "task_0081_user_0015_scene_0005_cfg_0001",
+  "task": "Unfold the leg of the glasses (with one hand)",
+  "pred": [
+   0.245,
+   0.438,
+   0.047,
+   0.321
+  ],
+  "pred_mean": 0.263,
+  "gt": [
+   0.294,
+   0.107,
+   0.202,
+   0.321
+  ],
+  "gt_mean": 0.231
+ },
+ "rh20t_9": {
+  "episode": "task_0111_user_0014_scene_0005_cfg_0001_human_2",
+  "task": "Put the object with the corresponding shape into the corresponding hole",
+  "pred": [
+   0.469,
+   0.165,
+   0.294,
+   0.068
+  ],
+  "pred_mean": 0.249,
+  "gt": [
+   0.269,
+   0.321,
+   0.5,
+   0.033
+  ],
+  "gt_mean": 0.281
+ },
+ "rh20t_12": {
+  "episode": "task_0002_user_0010_scene_0007_cfg_0005",
+  "task": "Pull out a napkin",
+  "pred": [
+   0.852,
+   0.731,
+   0.967,
+   0.924
+  ],
+  "pred_mean": 0.869,
+  "gt": [
+   0.037,
+   0.095,
+   0.068,
+   0.047
+  ],
+  "gt_mean": 0.062
+ },
+ "rh20t_13": {
+  "episode": "task_0040_user_0010_scene_0006_cfg_0001",
+  "task": "Stack the cups",
+  "pred": [
+   0.469,
+   0.958,
+   0.982,
+   0.731
+  ],
+  "pred_mean": 0.785,
+  "gt": [
+   0.706,
+   0.562,
+   0.989,
+   0.995
+  ],
+  "gt_mean": 0.813
+ },
+ "rh20t_14": {
+  "episode": "task_0002_user_0014_scene_0005_cfg_0001",
+  "task": "Pull out a napkin",
+  "pred": [
+   0.133,
+   0.731,
+   0.651,
+   0.349
+  ],
+  "pred_mean": 0.466,
+  "gt": [
+   0.202,
+   0.706,
+   0.029,
+   0.593
+  ],
+  "gt_mean": 0.382
+ },
+ "rh20t_15": {
+  "episode": "task_0120_user_0014_scene_0005_cfg_0001",
+  "task": "Install the light bulb by rotating it",
+  "pred": [
+   0.133,
+   0.269,
+   0.033,
+   0.321
+  ],
+  "pred_mean": 0.189,
+  "gt": [
+   0.095,
+   0.321,
+   0.085,
+   0.622
+  ],
+  "gt_mean": 0.281
+ },
+ "rh20t_16": {
+  "episode": "task_0035_user_0010_scene_0007_cfg_0005",
+  "task": "Pick up one small block",
+  "pred": [
+   0.042,
+   0.924,
+   0.321,
+   0.438
+  ],
+  "pred_mean": 0.431,
+  "gt": [
+   0.076,
+   0.349,
+   0.033,
+   0.119
+  ],
+  "gt_mean": 0.144
+ },
+ "rh20t_17": {
+  "episode": "task_0037_user_0005_scene_0007_cfg_0001",
+  "task": "Stack the blocks in a vertical line of five",
+  "pred": [
+   0.033,
+   0.029,
+   0.269,
+   0.915
+  ],
+  "pred_mean": 0.312,
+  "gt": [
+   0.005,
+   0.011,
+   0.047,
+   0.004
+  ],
+  "gt_mean": 0.017
+ },
+ "rh20t_18": {
+  "episode": "task_0073_user_0015_scene_0010_cfg_0004",
+  "task": "Put things in the drawer",
+  "pred": [
+   0.011,
+   0.018,
+   0.068,
+   0.042
+  ],
+  "pred_mean": 0.035,
+  "gt": [
+   0.047,
+   0.008,
+   0.033,
+   0.037
+  ],
+  "gt_mean": 0.031
+ },
+ "rh20t_19": {
+  "episode": "task_0016_user_0005_scene_0007_cfg_0001",
+  "task": "Hit the pool ball",
+  "pred": [
+   0.294,
+   0.5,
+   0.133,
+   0.182
+  ],
+  "pred_mean": 0.277,
+  "gt": [
+   0.119,
+   0.321,
+   0.5,
+   0.378
+  ],
+  "gt_mean": 0.329
+ },
+ "rh20t_20": {
+  "episode": "task_0066_user_0014_scene_0006_cfg_0007",
+  "task": "Build with large Megabloks for the nth time with n blocks",
+  "pred": [
+   0.5,
+   0.349,
+   0.438,
+   0.407
+  ],
+  "pred_mean": 0.423,
+  "gt": [
+   0.407,
+   0.182,
+   0.438,
+   0.349
+  ],
+  "gt_mean": 0.344
+ },
+ "rh20t_56": {
+  "episode": "task_0018_user_0010_scene_0007_cfg_0005",
+  "task": "Play Jenga",
+  "pred": [
+   0.085,
+   0.026,
+   0.06,
+   0.119
+  ],
+  "pred_mean": 0.073,
+  "gt": [
+   0.245,
+   0.165,
+   0.02,
+   0.202
+  ],
+  "gt_mean": 0.158
+ },
+ "rh20t_57": {
+  "episode": "task_0109_user_0015_scene_0010_cfg_0004",
+  "task": "Insert the pencil into the pencil sharpener",
+  "pred": [
+   0.349,
+   0.651,
+   0.438,
+   0.02
+  ],
+  "pred_mean": 0.365,
+  "gt": [
+   0.107,
+   0.085,
+   0.047,
+   0.076
+  ],
+  "gt_mean": 0.079
+ },
+ "rh20t_58": {
+  "episode": "task_0106_user_0015_scene_0010_cfg_0004",
+  "task": "Take the object down from the shelf",
+  "pred": [
+   0.777,
+   0.818,
+   0.651,
+   0.852
+  ],
+  "pred_mean": 0.775,
+  "gt": [
+   0.562,
+   0.531,
+   0.755,
+   0.085
+  ],
+  "gt_mean": 0.483
+ },
+ "rh20t_59": {
+  "episode": "task_0081_user_0014_scene_0005_cfg_0001",
+  "task": "Unfold the leg of the glasses (with one hand)",
+  "pred": [
+   0.095,
+   0.018,
+   0.469,
+   0.438
+  ],
+  "pred_mean": 0.255,
+  "gt": [
+   0.245,
+   0.047,
+   0.053,
+   0.593
+  ],
+  "gt_mean": 0.235
+ },
+ "rh20t_60": {
+  "episode": "task_0121_user_0014_scene_0005_cfg_0001",
+  "task": "Take out the light bulb by rotating it",
+  "pred": [
+   0.085,
+   0.095,
+   0.349,
+   0.321
+  ],
+  "pred_mean": 0.212,
+  "gt": [
+   0.245,
+   0.622,
+   0.026,
+   0.852
+  ],
+  "gt_mean": 0.436
+ },
+ "rh20t_61": {
+  "episode": "task_0019_user_0016_scene_0006_cfg_0004",
+  "task": "Play the first move as black on the 3-4 point in the upper right corner of the Go board",
+  "pred": [
+   0.119,
+   0.679,
+   0.469,
+   0.223
+  ],
+  "pred_mean": 0.372,
+  "gt": [
+   0.269,
+   0.777,
+   0.593,
+   0.706
+  ],
+  "gt_mean": 0.586
+ },
+ "rh20t_62": {
+  "episode": "task_0080_user_0015_scene_0010_cfg_0004",
+  "task": "Flip over and spread out the paper that is laid flat on the table",
+  "pred": [
+   0.042,
+   0.047,
+   0.053,
+   0.349
+  ],
+  "pred_mean": 0.123,
+  "gt": [
+   0.029,
+   0.133,
+   0.047,
+   0.5
+  ],
+  "gt_mean": 0.177
+ },
+ "rh20t_63": {
+  "episode": "task_0008_user_0012_scene_0009_cfg_0001",
+  "task": "Grab the block and place it at the designated location",
+  "pred": [
+   0.5,
+   0.294,
+   0.593,
+   0.5
+  ],
+  "pred_mean": 0.472,
+  "gt": [
+   0.5,
+   0.5,
+   0.407,
+   0.148
+  ],
+  "gt_mean": 0.389
+ },
+ "rh20t_21": {
+  "episode": "task_0062_user_0015_scene_0010_cfg_0004",
+  "task": "Put the toilet paper on its holder",
+  "pred": [
+   0.148,
+   0.593,
+   0.651,
+   0.245
+  ],
+  "pred_mean": 0.409,
+  "gt": [
+   0.593,
+   0.182,
+   0.852,
+   0.531
+  ],
+  "gt_mean": 0.54
+ },
+ "rh20t_22": {
+  "episode": "task_0090_user_0014_scene_0005_cfg_0001",
+  "task": "Approach and touch an object with obstacles",
+  "pred": [
+   0.531,
+   0.438,
+   0.085,
+   0.5
+  ],
+  "pred_mean": 0.389,
+  "gt": [
+   0.469,
+   0.438,
+   0.053,
+   0.562
+  ],
+  "gt_mean": 0.381
+ },
+ "rh20t_23": {
+  "episode": "task_0088_user_0014_scene_0005_cfg_0001_human_2",
+  "task": "Pick up and place an object with obstacles",
+  "pred": [
+   0.562,
+   0.531,
+   0.026,
+   0.562
+  ],
+  "pred_mean": 0.42,
+  "gt": [
+   0.777,
+   0.223,
+   0.076,
+   0.321
+  ],
+  "gt_mean": 0.349
+ },
+ "rh20t_24": {
+  "episode": "task_0055_user_0014_scene_0005_cfg_0001",
+  "task": "Transfer liquid using a dropper",
+  "pred": [
+   0.269,
+   0.893,
+   0.047,
+   0.223
+  ],
+  "pred_mean": 0.358,
+  "gt": [
+   0.148,
+   0.5,
+   0.269,
+   0.202
+  ],
+  "gt_mean": 0.28
+ },
+ "rh20t_25": {
+  "episode": "task_0079_user_0010_scene_0006_cfg_0001",
+  "task": "Open the microwave door",
+  "pred": [
+   0.438,
+   0.042,
+   0.047,
+   0.269
+  ],
+  "pred_mean": 0.199,
+  "gt": [
+   0.042,
+   0.012,
+   0.014,
+   0.001
+  ],
+  "gt_mean": 0.017
+ },
+ "rh20t_26": {
+  "episode": "task_0121_user_0010_scene_0006_cfg_0001",
+  "task": "Take out the light bulb by rotating it",
+  "pred": [
+   0.622,
+   0.202,
+   0.053,
+   0.593
+  ],
+  "pred_mean": 0.368,
+  "gt": [
+   0.294,
+   0.321,
+   0.053,
+   0.182
+  ],
+  "gt_mean": 0.213
+ },
+ "rh20t_27": {
+  "episode": "task_0002_user_0020_scene_0010_cfg_0005",
+  "task": "Pull out a napkin",
+  "pred": [
+   0.731,
+   0.835,
+   0.835,
+   0.958
+  ],
+  "pred_mean": 0.84,
+  "gt": [
+   0.835,
+   0.438,
+   0.076,
+   0.963
+  ],
+  "gt_mean": 0.578
+ },
+ "rh20t_28": {
+  "episode": "task_0054_user_0015_scene_0005_cfg_0001",
+  "task": "Grasp the moving object",
+  "pred": [
+   0.531,
+   0.407,
+   0.148,
+   0.731
+  ],
+  "pred_mean": 0.454,
+  "gt": [
+   0.438,
+   0.294,
+   0.245,
+   0.915
+  ],
+  "gt_mean": 0.473
+ },
+ "rh20t_29": {
+  "episode": "task_0002_user_0010_scene_0006_cfg_0001",
+  "task": "Pull out a napkin",
+  "pred": [
+   0.967,
+   0.971,
+   0.932,
+   0.893
+  ],
+  "pred_mean": 0.941,
+  "gt": [
+   0.905,
+   0.407,
+   0.018,
+   0.98
+  ],
+  "gt_mean": 0.577
+ },
+ "rh20t_45": {
+  "episode": "task_0039_user_0014_scene_0005_cfg_0001",
+  "task": "Pour the water from one cup into another empty cup",
+  "pred": [
+   0.095,
+   0.349,
+   0.107,
+   0.378
+  ],
+  "pred_mean": 0.232,
+  "gt": [
+   0.349,
+   0.378,
+   0.294,
+   0.622
+  ],
+  "gt_mean": 0.411
+ },
+ "rh20t_46": {
+  "episode": "task_0070_user_0015_scene_0005_cfg_0001",
+  "task": "Open a sliding window",
+  "pred": [
+   0.029,
+   0.004,
+   0.004,
+   0.02
+  ],
+  "pred_mean": 0.014,
+  "gt": [
+   0.018,
+   0.016,
+   0.011,
+   0.033
+  ],
+  "gt_mean": 0.019
+ },
+ "rh20t_47": {
+  "episode": "task_0049_user_0014_scene_0005_cfg_0001",
+  "task": "Rotate the steering wheel 90 degrees counterclockwise",
+  "pred": [
+   0.407,
+   0.223,
+   0.202,
+   0.119
+  ],
+  "pred_mean": 0.238,
+  "gt": [
+   0.562,
+   0.593,
+   0.321,
+   0.119
+  ],
+  "gt_mean": 0.399
+ },
+ "rh20t_48": {
+  "episode": "task_0064_user_0015_scene_0010_cfg_0004",
+  "task": "Take the roll of paper down from the shelf",
+  "pred": [
+   0.245,
+   0.651,
+   0.818,
+   0.679
+  ],
+  "pred_mean": 0.598,
+  "gt": [
+   0.706,
+   0.148,
+   0.777,
+   0.562
+  ],
+  "gt_mean": 0.548
+ },
+ "rh20t_49": {
+  "episode": "task_0015_user_0012_scene_0009_cfg_0001",
+  "task": "Play the drum",
+  "pred": [
+   0.133,
+   0.269,
+   0.245,
+   0.223
+  ],
+  "pred_mean": 0.217,
+  "gt": [
+   0.165,
+   0.294,
+   0.068,
+   0.378
+  ],
+  "gt_mean": 0.226
+ },
+ "rh20t_50": {
+  "episode": "task_0052_user_0014_scene_0006_cfg_0007",
+  "task": "Grab a basketball, release it and shoot it into the basket",
+  "pred": [
+   0.182,
+   0.029,
+   0.469,
+   0.085
+  ],
+  "pred_mean": 0.191,
+  "gt": [
+   0.5,
+   0.245,
+   0.047,
+   0.095
+  ],
+  "gt_mean": 0.222
+ },
+ "rh20t_51": {
+  "episode": "task_0018_user_0014_scene_0005_cfg_0001",
+  "task": "Play Jenga",
+  "pred": [
+   0.009,
+   0.047,
+   0.005,
+   0.119
+  ],
+  "pred_mean": 0.045,
+  "gt": [
+   0.148,
+   0.068,
+   0.023,
+   0.223
+  ],
+  "gt_mean": 0.115
+ },
+ "rh20t_52": {
+  "episode": "task_0085_user_0014_scene_0005_cfg_0001",
+  "task": "Remove the bubble ring from the assembled bubble ring and ball",
+  "pred": [
+   0.202,
+   0.107,
+   0.378,
+   0.407
+  ],
+  "pred_mean": 0.273,
+  "gt": [
+   0.531,
+   0.755,
+   0.223,
+   0.818
+  ],
+  "gt_mean": 0.582
+ },
+ "rh20t_53": {
+  "episode": "task_0006_user_0010_scene_0007_cfg_0005",
+  "task": "Use the gripper to push the small block from left to right",
+  "pred": [
+   0.269,
+   0.378,
+   0.622,
+   0.223
+  ],
+  "pred_mean": 0.373,
+  "gt": [
+   0.321,
+   0.881,
+   0.562,
+   0.269
+  ],
+  "gt_mean": 0.508
+ },
+ "rh20t_54": {
+  "episode": "task_0047_user_0010_scene_0007_cfg_0005",
+  "task": "Take the cup off the cup rack",
+  "pred": [
+   0.706,
+   0.755,
+   0.593,
+   0.881
+  ],
+  "pred_mean": 0.734,
+  "gt": [
+   0.037,
+   0.029,
+   0.076,
+   0.119
+  ],
+  "gt_mean": 0.065
+ },
+ "rh20t_55": {
+  "episode": "task_0004_user_0014_scene_0005_cfg_0001",
+  "task": "Pick up the small block on the left and move it to the right",
+  "pred": [
+   0.731,
+   0.562,
+   0.085,
+   0.651
+  ],
+  "pred_mean": 0.507,
+  "gt": [
+   0.133,
+   0.755,
+   0.294,
+   0.469
+  ],
+  "gt_mean": 0.413
+ }
+}

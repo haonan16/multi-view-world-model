@@ -179,13 +179,20 @@ ROBOTS = {   # RH20T cfg -> (urdf, ready pose: arm joints + 2 fingers)
     1: (RIZON4_URDF, [0.0, -0.69813, 0.0, 1.570796, 0.0, 0.69813, 0.0, 0.04, 0.04]),   # flexiv_description initial_positions
     5: (PANDA_URDF, PANDA_READY),
     7: (KUKA_URDF, [0.0, 0.6, 0.0, -1.4, 0.0, 1.1, 0.0, 0.04, 0.04]),                  # generic tool-down pose
-    6: (KUKA_URDF, [0.0, 0.6, 0.0, -1.4, 0.0, 1.1, 0.0, 0.04, 0.04]),
+    6: (KUKA_URDF, [0.0, 0.6, 0.0, -1.4, 0.0, 1.1, 0.0, 0.04, 0.04]),                  # cfg6 TCP 0.304 = cfg7
+    2: (RIZON4_URDF.replace(".urdf", "_c2.urdf"), [0.0, -0.69813, 0.0, 1.570796, 0.0, 0.69813, 0.0, 0.04, 0.04]),   # TCP 0.288
+    3: (UR5_URDF.replace(".urdf", "_c3.urdf"), [0.0, -1.5708, 1.5708, -1.5708, -1.5708, 0.0, 0.04, 0.04]),       # TCP 0.251 (WSG-50; Robotiq body as stand-in)
     4: (UR5_URDF, [0.0, -1.5708, 1.5708, -1.5708, -1.5708, 0.0, 0.04, 0.04]),           # standard UR home (elbow up, tool down)
 }
 
 
+HAND_URDF = str(Path(__file__).resolve().parent.parent / "robots/hand.urdf")
+
+
 def robot_for(meta, **kw):
-    """URDFRobot for an episode meta dict with 'episode' (RH20T name, cfg parsed from it)."""
+    """URDFRobot for an episode meta dict with 'episode' (RH20T name, cfg parsed from it); human demos -> hand model."""
+    if "human" in str(meta["episode"]):
+        return URDFRobot(HAND_URDF, ready=[0, 0, 0.5, 0, 0, 0, 0.04, 0.04], **kw)
     cfg = int(str(meta["episode"]).split("cfg_")[1][:4])
     urdf, ready = ROBOTS[cfg]
     return URDFRobot(urdf, ready=ready, **kw)

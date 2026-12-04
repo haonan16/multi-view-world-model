@@ -222,6 +222,11 @@ class RobotFitter:
             yaw = yaw0.repeat(H)
             xy = xy0[None].repeat(H, 1)
             q8 = ready[None].repeat(H, 1) + torch.randn(H, self.k, generator=g).to(self.dev) * 0.4 * (torch.arange(H, device=self.dev) > 0)[:, None]
+            if getattr(self, "frame_ready", None) is not None:   # free wrist (hand): orientation unknown -> sample all
+                H = 48; yaw = yaw0.repeat(H); xy = xy0[None].repeat(H, 1)
+                q8 = ready[None].repeat(H, 1).clone()
+                q8[:, :3] += torch.randn(H, 3, generator=g).to(self.dev) * 0.03
+                q8[1:, 3:6] = (torch.rand(H - 1, 3, generator=g).to(self.dev) * 2 - 1) * np.pi
             q8 = torch.max(torch.min(q8, self.hi[:self.k]), self.lo[:self.k])
             yaw, xy, q8, L, ch, dl = self.optimise(yaw, xy, q8, [0] * H, iters=iters, opt_base=False)
             self.log(f"  known base (calibrated rig): frame-0 {H} joint hypotheses")
@@ -243,8 +248,9 @@ class RobotFitter:
                  f"median {L.median():.4f}  [{time.time() - t0:.1f}s]")
         yaw, xy = yaw[b:b + 1], xy[b:b + 1]
         qs = [q8[b]]
+        FR = getattr(self, "frame_ready", None)          # optional per-keyframe starting poses (e.g. hands: observed centre)
         for t in range(1, T):
-            inits = [qs[-1], ready]
+            inits = [qs[-1], ready] + ([FR[t]] if FR is not None else [])
             for _ in range(n_starts - 2):
                 z = torch.randn(self.k, generator=g).to(self.dev) * 0.35
                 z[self.fi] = torch.rand(1, generator=g).item() * float(self.hi[self.fi]) - qs[-1][self.fi]
@@ -252,7 +258,10 @@ class RobotFitter:
             for _ in range(int(__import__("os").environ.get("FRAME_RESTARTS", 0))):   # sparse keyframes: global starts too
                 z = torch.randn(self.k, generator=g).to(self.dev) * 0.6
                 z[self.fi] = torch.rand(1, generator=g).item() * float(self.hi[self.fi]) - ready[self.fi]
-                inits.append(ready + z)
+                if FR is not None:                               # hand: stay near the observed centre, any orientation
+                    z[:3] *= 0.1
+                    z[3:6] = (torch.rand(3, generator=g).to(self.dev) * 2 - 1) * np.pi - FR[t][3:6]
+                inits.append((FR[t] if FR is not None else ready) + z)
             Q = torch.stack(inits)
             Q = torch.max(torch.min(Q, self.hi[:self.k]), self.lo[:self.k])
             n = len(Q)

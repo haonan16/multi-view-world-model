@@ -163,6 +163,17 @@ if a.stage in ("robot", "all") or not rp.exists():
             o.c2w[v][:3, 3] -= offs[v] * nrm
         prep = prepare(o, fg_thr=max(0.008, 3 * noise))
         rf = RobotFitter(o, prep, robot, log=log, calib=True, known_base=None if os.environ.get('BASE_SEARCH') else np.eye(4))
+        if "human" in json.load(open(ROOT / "real/v2" / EP / "meta.json")).get("episode", ""):
+            # hand: per-keyframe start = centre of the hand-mask foreground points (wrist chain x, y, z), palm facing down
+            _fr = []
+            for _t in range(obs.T):
+                _F = np.asarray(prep["fg"][_t]) if len(prep["fg"][_t]) else np.zeros((0, 3))
+                _c = np.median(_F, 0) if len(_F) > 20 else (np.median(np.asarray(prep["fg"][0]), 0) if len(prep["fg"][0]) else np.array([0, 0, 0.5]))
+                _q = torch.tensor(list(_c) + [0.0, 0.0, 0.0, 0.03], dtype=torch.float32, device="cuda")
+                _fr.append(_q)
+            rf.frame_ready = _fr
+            robot.ready = [float(x) for x in _fr[0].tolist()] + [0.03]
+            log(f"  hand: per-keyframe starts at the hand-mask centre, frame 0 {np.round(_fr[0][:3].cpu().numpy(), 3)}")
         if os.environ.get("SIL_SELECT"):
             # candidate selection by silhouette agreement with SAM 3 'robot arm' masks (depth alone is ambiguous with
             # estimated depth): cost = w * mean over views [robot points outside the mask + mask not covered]
@@ -173,7 +184,7 @@ if a.stage in ("robot", "all") or not rp.exists():
             for _t in range(obs.T):
                 for _v in range(obs.V):
                     _M = np.zeros((_H, _W), bool)
-                    for _i in _sm.ids("robot arm", _t, _v):
+                    for _i in _sm.ids(os.environ.get("SIL_PROMPT", "robot arm"), _t, _v):
                         if _sm.score[_i] > 0.4:
                             _M |= _sm.mask(_i)
                     if _M.sum() > 300:

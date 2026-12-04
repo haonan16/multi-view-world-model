@@ -33,7 +33,7 @@ def load(d, src):
 
 todo = []
 for d in map(Path, sys.argv[1:]):
-    for src in ("pred", "gt"):
+    for src in os.environ.get("KF_SRCS", "pred,gt").split(","):   # KF_SRCS=pred: prediction only
         o = ROOT / "results/kf" / f"{os.environ.get('KF_PREFIX', '')}{d.name}_{src}"
         o.mkdir(parents=True, exist_ok=True)
         m, rgb = load(d, src)

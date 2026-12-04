@@ -32,7 +32,8 @@ for name, src in zip(args[::2], args[1::2]):
     C = np.array(m["c2w_metric"], np.float64)                       # camera -> view-0 camera
     if NOCAL:
         calib, c2w, chk = None, C, {}
-    elif (HQ / f"RH20T_cfg{CFG(m)}" / m["episode"] / "transformed/tcp.npy").exists():
+    elif (HQ / f"RH20T_cfg{CFG(m)}" / m["episode"] / "transformed/tcp.npy").exists() and \
+            ser[0] in np.load(HQ / f"RH20T_cfg{CFG(m)}" / m["episode"] / "transformed/tcp.npy", allow_pickle=True).item():
         # base->camera per serial from the recorded TCP seen in each camera vs in the base (prep_rh20t_episode.py)
         E_ = HQ / f"RH20T_cfg{CFG(m)}" / m["episode"] / "transformed"
         tc = np.load(E_ / "tcp.npy", allow_pickle=True).item(); tb = np.load(E_ / "tcp_base.npy", allow_pickle=True).item()
@@ -65,9 +66,12 @@ for name, src in zip(args[::2], args[1::2]):
     a = A[name]
     objs = [] if not a.get("uv") else [dict(name="target", prompt=a["target"], role="moved" if a["type"] in ("carry", "push", "slide", "hinge") else "static",
                  shape="box", hint=dict(t=0, v=a.get("view", 0), uv=a["uv"]))]   # no click: robot only
+    for j, st in enumerate(a.get("static", [])):         # other task-relevant objects (containers, fixtures): static boxes
+        objs.append(dict(name=f"static{j}", prompt=st["prompt"], role="static", shape="box",
+                         hint=dict(t=0, v=st.get("view", 0), uv=st["uv"])))
     if a.get("dest"):
         objs.append(dict(name="dest", prompt=a["dest"], role="static", shape="box", hint=dict(t=0, v=a.get("dest_view", 0), uv=a["dest_uv"])))
-    prompts = ["robot arm"] + [x["prompt"] for x in objs]
+    prompts = ["hand" if "human" in m["episode"] else "robot arm"] + [x["prompt"] for x in objs]
     json.dump(dict(task=m["instruction"], prompts=prompts, objects=objs, type=a["type"]), open(o / "ann.json", "w"), indent=1)
     json.dump(dict(episode=m["episode"], task=m["instruction"], src=src, planner_export=m.get("export_dir"),
                    calib=calib, camera_check_mm=chk), open(o / "meta.json", "w"), indent=1)

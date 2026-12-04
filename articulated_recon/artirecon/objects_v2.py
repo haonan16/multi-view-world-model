@@ -224,6 +224,19 @@ class ObjectsV2:
         if not hit:      # nearest mask centroid to the click
             hit = sorted([c for c in cands if c["c"] is not None],
                          key=lambda c: np.hypot(*(np.argwhere(c["m"]).mean(0) - [vvh, uh])))[:1]
+        if not hit:      # no instance in the hint view (generated views: SAM 3 misses it there): the click as a 3D
+            # point (depth of the hint view), nearest instance of the prompt in ANY view at the hint frame (<= 15 cm)
+            z = float(obs.depth[th, vh][int(vvh), int(uh)])
+            if z <= 0:
+                zz = obs.depth[th, vh][max(0, int(vvh) - 6):int(vvh) + 7, max(0, int(uh) - 6):int(uh) + 7]
+                z = float(np.median(zz[zz > 0])) if (zz > 0).any() else 0.0
+            if z > 0:
+                K = obs.K[vh]; Xc = np.array([(uh - K[0, 2]) / K[0, 0] * z, (vvh - K[1, 2]) / K[1, 1] * z, z, 1.0])
+                Pc = (obs.c2w[vh] @ Xc)[:3]
+                allc = [c for v in range(obs.V) for c in self.instances(pr, th, v) if c["c"] is not None]
+                allc = sorted(allc, key=lambda c: np.linalg.norm(c["c"] - Pc))
+                if allc and np.linalg.norm(allc[0]["c"] - Pc) < 0.15:
+                    hit = allc[:1]
         if not hit:
             raise RuntimeError(f"{spec['name']}: no SAM 3 instance for '{pr}' at the hint")
         c0 = hit[0]["c"]

@@ -1,0 +1,57 @@
+{
+ "robot": [
+  "rh20t_1",
+  "rh20t_2",
+  "rh20t_6",
+  "rh20t_7",
+  "rh20t_12",
+  "rh20t_13",
+  "rh20t_20",
+  "rh20t_19",
+  "rh20t_21",
+  "rh20t_22",
+  "rh20t_25",
+  "rh20t_49",
+  "rh20t_50",
+  "rh20t_51",
+  "rh20t_53",
+  "rh20t_54",
+  "rh20t_55",
+  "rh20t_56",
+  "rh20t_57",
+  "rh20t_63"
+ ],
+ "human": [
+  "rh20t_human_0",
+  "rh20t_human_6",
+  "rh20t_human_7",
+  "rh20t_human_8",
+  "rh20t_human_9",
+  "rh20t_human_10",
+  "rh20t_human_11",
+  "rh20t_human_12",
+  "rh20t_human_14",
+  "rh20t_human_16",
+  "rh20t_human_17",
+  "rh20t_human_19",
+  "rh20t_human_20",
+  "rh20t_human_21",
+  "rh20t_human_13",
+  "rh20t_human_26",
+  "rh20t_human_27",
+  "rh20t_human_29",
+  "rh20t_human_18",
+  "rh20t_human_61"
+ ],
+ "dropped_after_review": {
+  "rh20t_human_1": "drawer part misplaced (hand never near the drawer face)",
+  "rh20t_human_22": "bag reconstructed as a thin stick, hand fit 0.11 silhouette",
+  "rh20t_human_25": "hand fit does not follow the real hand",
+  "rh20t_52": "target never segmented",
+  "rh20t_16": "calibration missing"
+ },
+ "spares": [
+  "rh20t_human_56",
+  "rh20t_human_53"
+ ]
+}
