@@ -244,6 +244,43 @@ def run(name):
             Qk = Qk.copy(); Qk[kc] = up_(Qk[kc], off_)
         Qk[:, robot.dof - 2:] = 0.0
         T = len(Qk)
+    if ctype == "push" and os.environ.get("PUSH") == "1" and "hand.urdf" not in str(robot.urdf):
+        # push primitive: direction = predicted TCP motion after contact (on the table plane; else the approach
+        # direction); closed gripper placed behind the object at mid-height, pushes it PUSH_D along that direction
+        kc = int(json.load(open(d / "complete.json")).get("contact_k", 0))
+        nrm_ = np.asarray(F["plane"][0], float); nrm_ /= np.linalg.norm(nrm_)
+        bt_ = torch.as_tensor(np.asarray(F["robot"]["base"], float), dtype=torch.float32)[None]
+
+        def tcp_(q):
+            Hn = robot.fk(q, bt_)[robot.hand_link]; return Hn[:, :3, 3] + Hn[:, :3, 2] * robot.tcp_off
+        with torch.no_grad():
+            TC = tcp_(torch.as_tensor(Qk, dtype=torch.float32)).numpy()
+        flat = lambda v: v - (v @ nrm_) * nrm_
+        dirv = flat(TC[-1] - TC[kc])
+        if np.linalg.norm(dirv) < 0.03:
+            dirv = flat(TC[kc] - TC[max(kc - 1, 0)])
+        dirv /= np.linalg.norm(dirv) + 1e-9
+        tg0 = [o for o in F["objects"] if o["name"] == "target"][0]
+        Vt = np.asarray(tg0["mesh"][0], float); P0t = np.asarray(tg0["poses"][0], float); ht = np.ptp(Vt, 0) / 2
+        ct = P0t[:3, :3] @ (Vt.min(0) + ht) + P0t[:3, 3]
+        r_ = float(np.abs(P0t[:3, :3].T @ dirv) @ ht)                  # object half-size along the push direction
+        hgt = float(ct @ nrm_ + float(F["plane"][1]))                  # centre height above the table
+        mid = ct - nrm_ * (hgt / 2)                                    # mid-height of the object (on its column)
+
+        def ik_p(qref, goal):
+            qr = torch.as_tensor(qref[None], dtype=torch.float32)
+            with torch.no_grad():
+                R0 = robot.fk(qr, bt_)[robot.hand_link][0, :3, :3].clone()
+            q = qr.clone().requires_grad_(True); opt = torch.optim.Adam([q], lr=0.01); g = torch.as_tensor(goal, dtype=torch.float32)
+            for _ in range(500):
+                L = ((tcp_(q)[0] - g) ** 2).sum() + 0.02 * ((robot.fk(q, bt_)[robot.hand_link][0, :3, :3] - R0) ** 2).sum()
+                opt.zero_grad(); L.backward(); opt.step()
+            return q.detach().numpy()[0].astype(float)
+        dpush = float(os.environ.get("PUSH_D", 0.10))
+        behind = mid - dirv * (r_ + 0.02)
+        w1 = ik_p(Qk[kc], behind + nrm_ * 0.08); w2 = ik_p(w1, behind); w3 = ik_p(w2, behind + dirv * (dpush + 0.02))
+        w4 = ik_p(w3, behind + dirv * (dpush + 0.02) + nrm_ * 0.08)
+        Qk = np.concatenate([Qk[:kc], [w1, w2, w3, w4]]); Qk[:, robot.dof - 2:] = 0.0; T = len(Qk)
     tg_ = [o for o in F["objects"] if o["name"] == "target"]
     held = np.asarray(tg_[0].get("held", np.zeros(T, bool)), bool) if tg_ and len(tg_[0].get("held", [])) == T else np.zeros(T, bool)
     gripper = "hand.urdf" not in str(robot.urdf)
