@@ -295,6 +295,8 @@ if os.environ.get("GSYN") == "1" and ttype == "carry" and held.any():
         for t in range(kg_, min(kr_ + 1, T)):
             Q[t][:3] = trn + (Q[t][:3] - base_); Q[t][3:6] = eu; Q[t][6:] = fe
         Qpre[:3] = trn + up * 0.0; Qpre[3:6] = eu                                  # pre-grasp: same wrist, fitted (open) fingers
+        if os.environ.get("OPEN_APPROACH") == "1":                               # flat open hand on the way in
+            Qpre[6:] = 0.0
         Q[:, 3:6] = np.unwrap(Q[:, 3:6], axis=0)
 if os.environ.get("PGRASP") == "1" and ttype == "carry" and held.any():
     # power-grasp retargeting: at the grasp keyframe the palm is centred just above the object's top with the palm
