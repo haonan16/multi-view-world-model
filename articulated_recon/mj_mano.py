@@ -137,6 +137,7 @@ Wc = [HC[t] @ np.linalg.inv(HF[t]) @ Wfit[t] for t in range(T)]
 # ---- variants (env): VARIANT name, SEC per keyframe interval, FRIC, OMASS (kg), FLEX_SCALE, EARLY (s the hand closes
 # before the grasp keyframe), PRESS_OFF (m: press / touch / push contact stopped short along the table normal)
 SOFT = 'solref="0.02 1" solimp="0.8 0.95 0.003"' if os.environ.get("SOFT") == "1" else ""   # soft hand contacts
+TF, CD = ("0.05 0.005", 6) if os.environ.get("CONDIM6") == "1" else ("0.01 0.001", 4)   # torsional / rolling friction
 VARIANT = os.environ.get("VARIANT", ""); FRIC = float(os.environ.get("FRIC", 1.5)); OMASS = float(os.environ.get("OMASS", 0.08))
 FLEX_SCALE = float(os.environ.get("FLEX_SCALE", 1.0)); EARLY = float(os.environ.get("EARLY", 0.0)); PRESS_OFF = float(os.environ.get("PRESS_OFF", 0.0))
 if PRESS_OFF and str(z["type"]) in ("press", "touch", "push"):
@@ -178,7 +179,7 @@ def body(i, indent):
         for a, ax in zip("xyz", ("1 0 0", "0 1 0", "0 0 1")):
             s += f'{indent} <joint name="j{i}{a}" type="hinge" axis="{ax}" range="-3.1 3.1" damping="0.05" armature="0.001"/>\n'
     if HANDMESH and i in HPARTS:                                # MANO surface piece of this bone (convex hull in MuJoCo)
-        s += f'{indent} <geom type="mesh" mesh="hp{i}" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="{0.05 if i == 0 else 0.01}" contype="2" conaffinity="1" {SOFT} condim="4"/>\n'
+        s += f'{indent} <geom type="mesh" mesh="hp{i}" rgba="0.95 0.75 0.65 1" friction="{FRIC} {TF}" mass="{0.05 if i == 0 else 0.01}" contype="2" conaffinity="1" {SOFT} condim="{CD}"/>\n'
         for c in child[i]:
             s += body(c, indent + " ")
         return s + f"{indent}</body>\n"
@@ -187,12 +188,12 @@ def body(i, indent):
         ends = [vs[TIPS[i]] - Jr_[i]]
     r = 0.0085 if i < 13 else 0.0095
     for e in ends:
-        s += f'{indent} <geom type="capsule" fromto="0 0 0 {e[0]:.5f} {e[1]:.5f} {e[2]:.5f}" size="{r}" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="0.01" contype="2" conaffinity="1" {SOFT}/>\n'
+        s += f'{indent} <geom type="capsule" fromto="0 0 0 {e[0]:.5f} {e[1]:.5f} {e[2]:.5f}" size="{r}" rgba="0.95 0.75 0.65 1" friction="{FRIC} {TF}" mass="0.01" contype="2" conaffinity="1" {SOFT} condim="{CD}"/>\n'
     if i == 0:                                                  # palm: capsules wrist -> finger bases + across bases
         bases = [1, 4, 10, 7]
         for b in bases + [13]:
             e = Jr_[b]
-            s += f'{indent} <geom type="capsule" fromto="0 0 0 {e[0]:.5f} {e[1]:.5f} {e[2]:.5f}" size="0.013" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="0.05" contype="2" conaffinity="1" {SOFT}/>\n'
+            s += f'{indent} <geom type="capsule" fromto="0 0 0 {e[0]:.5f} {e[1]:.5f} {e[2]:.5f}" size="0.013" rgba="0.95 0.75 0.65 1" friction="{FRIC} {TF}" mass="0.05" contype="2" conaffinity="1" {SOFT} condim="{CD}"/>\n'
         for a_, b_ in zip(bases[:-1], bases[1:]):
             e1, e2 = Jr_[a_], Jr_[b_]
             s += f'{indent} <geom type="capsule" fromto="{e1[0]:.5f} {e1[1]:.5f} {e1[2]:.5f} {e2[0]:.5f} {e2[1]:.5f} {e2[2]:.5f}" size="0.012" rgba="0.95 0.75 0.65 1" mass="0.02" contype="2" conaffinity="1" {SOFT}/>\n'
@@ -531,6 +532,8 @@ if kd_ is not None and tb >= 0:                       # carry to a destination: 
     dv_ = Dd.xpos[tb] - OP[kd_][0][:3, 3]; dh_ = dv_ - (dv_ @ up) * up
     rt_ = 0.7 * np.linalg.norm(np.sort(np.array(objs[tgt]["ext"]))[1:] / 2); rd_ = 0.7 * np.linalg.norm(np.sort(np.array(objs[kd_]["ext"]))[1:] / 2)
     out["dest_gap_mm"] = float(max(0.0, np.linalg.norm(dh_) - rt_ - rd_) * 1000)
+    dv0 = p_start - OP[kd_][0][:3, 3]; dh0 = dv0 - (dv0 @ up) * up                       # gap before the motion
+    out["dest_gap_start_mm"] = float(max(0.0, np.linalg.norm(dh0) - rt_ - rd_) * 1000)
 if "GS_INFO" in globals():
     out.update(GS_INFO)
 out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN); out["adaptive_grasp"] = ADAPT

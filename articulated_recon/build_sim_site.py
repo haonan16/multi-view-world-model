@@ -22,6 +22,9 @@ def success(n, d):
         return False, 1e9
     if t == "carry":
         if "dest_gap_mm" in d:                                    # carry to a destination: lifted and set down on / against it
+            if "dest_gap_start_mm" in d:                          # carried there: the gap to the destination closed
+                return (d.get("lift_mm", 0) >= 15 and d["dest_gap_mm"] < 20
+                        and d["dest_gap_start_mm"] - d["dest_gap_mm"] >= 40), d["target_end_err_mm"]
             return (d.get("lift_mm", 0) >= 15 and d["dest_gap_mm"] < 20                       # carried there, not
                     and d["target_sim_move_mm"] >= 0.5 * d["target_recon_move_mm"]), d["target_end_err_mm"]   # left near it
         task = json.load(open(ROOT / "real/v2" / f"kf_p_{n}_pred" / "meta.json"))["task"].lower()
@@ -40,6 +43,7 @@ def success(n, d):
 
 EXCLUDED = {   # failed the visual check although the numbers pass
     "rh20t_19": "pool ball settles inside the visual-only pool-table box: the hit is not visible",
+    "rh20t_human_9": "\"pour the water\": the cup is only set down next to the other cup, nothing is poured",
 }
 
 

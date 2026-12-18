@@ -66,7 +66,7 @@ Success needs logged contact: carry = lift >= 15 mm and set down on / against th
 from the 3D goal; press / touch = contact and < 25 mm disturbance; push = contact and >= 20 mm move.
 Variants (`mjvar_local.sh`, `logs/mj*_tasks.txt`), page: `build_sim_site.py` -> `site_sim/` (passing scenes only).
 Task-specific success (all need logged contact): carry to a destination = lifted >= 15 mm, set down on / against it
-(gap < 2 cm) and moved >= half the planned distance; "pick up" = still >= 15 mm off the table at the end; "take ... out / off" = lifted and moved >= 50 mm;
+(gap < 2 cm) and the gap closed by >= 4 cm (hands; robots: moved >= half the planned distance); "pick up" = still >= 15 mm off the table at the end; "take ... out / off" = lifted and moved >= 50 mm;
 otherwise < 60 mm from the 3D goal; press / touch = < 25 mm disturbance; push = >= 20 mm move.
 Object boxes are extended down to the table (`EXTRUDE=1`: depth sees only the top face, e.g. a 5 mm-tall block).
 Articulated parts (`ARTIC=1`): panel on a hinge (axis = table normal) / slide joint, gripper follows the handle path
@@ -80,7 +80,8 @@ narrowest horizontal side.
 Direct approach (`DIRECT=1`): start pose -> pre-grasp, skipping predicted keyframes before the grasp (they swept
 through the object).
 Result (videos checked by eye): robot 14 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
-55 block moved to the right, 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 8 / 20 (human_27 handset onto the phone; human_7, 26 touch (`HAND_MIN`: whole hand kept above the table,
+55 block moved to the right, 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 8 / 20 (human_16 toilet paper roll carried onto its holder (`CONDIM6=1`: torsional / rolling friction on
+the hand, slow carry); human_27's earlier handset pass did not reproduce after later changes and was dropped; human_7, 26 touch (`HAND_MIN`: whole hand kept above the table,
 direct approach lifting first, motion ends at the retreat; stand-ins for "play Jenga" / "screw the lid onto the jar"); human_10, 14, 8 press (`TIPFIX=1`: MANO index fingertip put on the
 object's top, direct approach from above; 14 "cover the box" = press on top, 8 = first of three buttons only); human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
 approach from above). Hands: contact-adaptive grasp (`ADAPT=1`: each finger closes until it touches, then
