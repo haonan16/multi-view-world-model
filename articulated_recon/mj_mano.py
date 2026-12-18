@@ -246,6 +246,56 @@ for t in range(T):
     Q.append(np.concatenate([Wc[t][:3, 3], eu] + fe))
 Q = np.stack(Q); Q[:, 3:6] = np.unwrap(Q[:, 3:6], axis=0)
 
+Qpre = None
+if os.environ.get("GSYN") == "1" and ttype == "carry" and held.any():
+    # grasp synthesis on the reconstructed object box: MANO wrist + 45-D finger pose optimised so the thumb and the
+    # index / middle finger pads touch opposite faces of the box (signed distance 0), no hand vertex inside the box or
+    # below the table, close to the fitted pose; the result is retargeted to the MJCF hand for the held keyframes
+    _tg = next((k for k, o in enumerate(objs) if o["free"]), None)
+    if _tg is not None:
+        kg_ = int(np.argmax(held)); kr_ = kg_ + int(np.argmax(~held[kg_:])) if (~held[kg_:]).any() else T
+        Po = OP[_tg][0].copy(); eo = np.array(objs[_tg]["ext"]) / 2
+        lowc = min(((Po[:3, :3] * eo) @ np.array(s_)) @ pn for s_ in np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).T.reshape(-1, 3))
+        Po[:3, 3] -= (Po[:3, 3] @ pn + pdist + lowc - 0.0005) * pn
+        cb = torch.tensor(Po[:3, 3], dtype=torch.float32); Rb_ = torch.tensor(Po[:3, :3], dtype=torch.float32)
+        eb = torch.tensor(np.maximum(eo, 0.008), dtype=torch.float32)
+        upt = torch.tensor(up, dtype=torch.float32)
+
+        def sdf(P_):
+            q_ = (P_ - cb) @ Rb_; dd_ = q_.abs() - eb
+            return dd_.clamp_min(0).norm(dim=-1) + dd_.max(-1).values.clamp_max(0)
+        go0 = torch.tensor(Rot.from_euler("XYZ", Q[kg_][3:6]).as_rotvec(), dtype=torch.float32)
+        Rg0 = Rot.from_rotvec(go0.numpy()).as_matrix()
+        # start: palm 3 cm above the box top, same orientation
+        tr0 = torch.tensor(Q[kg_][:3], dtype=torch.float32)
+        go = go0.clone().requires_grad_(True); tr = tr0.clone().requires_grad_(True)
+        ex = torch.zeros(45, requires_grad=True)
+        pc0 = PC[kg_:kg_ + 1].detach().clone()
+        opt = torch.optim.Adam([{"params": [go], "lr": 0.02}, {"params": [tr], "lr": 0.005}, {"params": [ex], "lr": 0.03}])
+        tips = [745, 317, 445]
+        for it in range(500):
+            v_, Jw_, _, hp_ = mano(go[None], tr[None], pc0, betas, extra=ex[None])
+            v_ = v_[0]; sd_t = sdf(v_[tips])
+            L = 10 * (sd_t ** 2).sum()                                          # pads on the surface
+            dth = v_[745] - cb; dfi = 0.5 * (v_[317] + v_[445]) - cb
+            L = L + 5 * torch.relu((dth * dfi).sum() / (dth.norm() * dfi.norm() + 1e-6) + 0.5)   # opposition
+            pen = sdf(v_[::3]); L = L + 50 * (torch.relu(-pen) ** 2).sum()      # no penetration
+            ht_ = v_[::3] @ upt + float(pdist); L = L + 50 * (torch.relu(0.002 - ht_) ** 2).sum()   # above the table
+            L = L + 1e-3 * (ex ** 2).sum() + 0.1 * ((go - go0) ** 2).sum()
+            opt.zero_grad(); L.backward(); opt.step()
+        with torch.no_grad():
+            v_, _, _, hp_ = mano(go[None], tr[None], pc0, betas, extra=ex[None])
+            gs_res = sdf(v_[0][tips]).abs().numpy() * 1000; gs_pen = float(torch.relu(-sdf(v_[0])).max()) * 1000
+        print("grasp synthesis: pad distances mm", np.round(gs_res, 1), "max penetration mm", round(gs_pen, 1), flush=True)
+        GS_INFO = dict(grasp_pad_mm=[float(x) for x in gs_res], grasp_penetration_mm=gs_pen)
+        Qpre = Q[kg_].copy()
+        eu = Rot.from_rotvec(go.detach().numpy()).as_euler("XYZ"); hpn = hp_[0].numpy()
+        fe = np.concatenate([Rot.from_rotvec(hpn[3 * j:3 * j + 3]).as_euler("XYZ") for j in range(15)])
+        base_ = Q[kg_][:3].copy(); trn = tr.detach().numpy()
+        for t in range(kg_, min(kr_ + 1, T)):
+            Q[t][:3] = trn + (Q[t][:3] - base_); Q[t][3:6] = eu; Q[t][6:] = fe
+        Qpre[:3] = trn + up * 0.0; Qpre[3:6] = eu                                  # pre-grasp: same wrist, fitted (open) fingers
+        Q[:, 3:6] = np.unwrap(Q[:, 3:6], axis=0)
 if os.environ.get("PGRASP") == "1" and ttype == "carry" and held.any():
     # power-grasp retargeting: at the grasp keyframe the palm is centred just above the object's top with the palm
     # facing the table (minimal rotation from the fitted wrist), so the curling fingers close around the object; the
@@ -309,7 +359,11 @@ if PLAN:
     WP, GP = [], []
     for t in range(kg):
         WP.append(Q[t]); GP.append(0.0)
-    WP += [upq(kg, 0.08), Q[kg], Q[kg], Q[kg], upq(kg, 0.08)]; GP += [0.0, 0.0, 1.0, 1.0, 1.0]
+    if Qpre is not None:                                      # approach with the open hand, then close into the planned grasp
+        qa_ = Qpre.copy(); qa_[:3] = qa_[:3] + 0.08 * up
+        WP += [qa_, Qpre, Q[kg], Q[kg], upq(kg, 0.08)]; GP += [0.0, 0.0, 1.0, 1.0, 1.0]
+    else:
+        WP += [upq(kg, 0.08), Q[kg], Q[kg], Q[kg], upq(kg, 0.08)]; GP += [0.0, 0.0, 1.0, 1.0, 1.0]
     for t in range(kg + 1, min(kr, T)):
         WP.append(Q[t]); GP.append(1.0)
     if kr < T:
@@ -416,6 +470,8 @@ if kd_ is not None and tb >= 0:                       # carry to a destination: 
     dv_ = Dd.xpos[tb] - OP[kd_][0][:3, 3]; dh_ = dv_ - (dv_ @ up) * up
     rt_ = 0.7 * np.linalg.norm(np.sort(np.array(objs[tgt]["ext"]))[1:] / 2); rd_ = 0.7 * np.linalg.norm(np.sort(np.array(objs[kd_]["ext"]))[1:] / 2)
     out["dest_gap_mm"] = float(max(0.0, np.linalg.norm(dh_) - rt_ - rd_) * 1000)
+if "GS_INFO" in globals():
+    out.update(GS_INFO)
 out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN); out["adaptive_grasp"] = ADAPT
 json.dump(out, open(VD / f"{NN}.json", "w"), indent=1)
 print(json.dumps(rep), flush=True)

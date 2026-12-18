@@ -80,7 +80,8 @@ narrowest horizontal side.
 Result (videos checked by eye): robot 11 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 3 / 20 (human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
 approach from above). Hands: contact-adaptive grasp (`ADAPT=1`: each finger closes until it touches, then
-squeezes) lifts objects but no hand carry to a destination succeeds yet (human_27 handset lifted, left behind). Proxy tasks (annotation type stands in for the instruction): rh20t_7 "cover the box" = press on
+squeezes) and grasp synthesis (`GSYN=1`: MANO wrist + 45-D fingers optimised so thumb / index / middle pads touch
+opposite box faces, no penetration; pads 1-9 mm) lift objects but none is held to the end in physics yet (human_27 handset lifted, left behind). Proxy tasks (annotation type stands in for the instruction): rh20t_7 "cover the box" = press on
 top, rh20t_56 "play Jenga" = touch the tower, human_11 "stir the beaker" = touch the beaker.
 Failing: objects not lifted or dropped (robots 1, 2, 12, 20, 21, 55), drawers / doors (not modelled in MJCF), hand
 carries to a destination (fixed finger curl, capsule fingers vs 2-5 cm objects: needs grasp synthesis).
