@@ -255,6 +255,21 @@ for k, o in enumerate(objs):
                f'<geom type="box" size="{e[0]:.4f} {e[1]:.4f} {e[2]:.4f}" rgba="{col}" mass="{OMASS}" friction="{FRIC} 0.01 0.001" contype="1" conaffinity="3"/></body>\n'
     else:
         xml += f'  <geom name="{o["name"]}" type="box" pos="{P0[0, 3]:.5f} {P0[1, 3]:.5f} {P0[2, 3]:.5f}" quat="{fq(P0[:3, :3])}" size="{e[0]:.4f} {e[1]:.4f} {e[2]:.4f}" rgba="{col}" contype="1" conaffinity="3"/>\n'
+if ARTP is not None and os.environ.get("ARTFIX") == "1" and not (np.linalg.norm(ARTP["P"][-1][:3, :3] - ARTP["P"][0][:3, :3]) > 1e-3):
+    # drawer frame rebuilt from the cabinet box: slide out of the vertical face that points towards the hand
+    _ct = next((k for k, o in enumerate(objs) if o["free"]), None)
+    Pc = OP[_ct][0].copy(); ec = np.array(objs[_ct]["ext"]) / 2
+    lowc = min(((Pc[:3, :3] * ec) @ np.array(s_)) @ pn for s_ in np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).T.reshape(-1, 3))
+    Pc[:3, 3] -= (Pc[:3, 3] @ pn + pdist + lowc - 0.0005) * pn
+    hand_mean = np.mean([W_[:3, 3] for W_ in Wc], 0); tow = hand_mean - Pc[:3, 3]; tow -= (tow @ up) * up
+    cand = [(i, sg) for i in range(3) for sg in (1, -1) if abs(Pc[:3, i] @ up) < 0.7]
+    i_, sg_ = max(cand, key=lambda c: c[1] * Pc[:3, c[0]] @ tow)
+    yf = sg_ * Pc[:3, i_]; yf -= (yf @ up) * up; yf /= np.linalg.norm(yf); zf = up / np.linalg.norm(up); xf = np.cross(yf, zf)
+    face_c = Pc[:3, 3] + yf * float(np.abs(Pc[:3, :3].T @ yf) @ ec)
+    wd = float(np.abs(Pc[:3, :3].T @ xf) @ ec) * 2 * 0.9; hgt = float(np.abs(Pc[:3, :3].T @ zf) @ ec) * 2 * 0.4
+    Pn = np.eye(4); Pn[:3, 0], Pn[:3, 1], Pn[:3, 2], Pn[:3, 3] = xf, yf, zf, face_c
+    ARTP["P"] = [Pn] * len(ARTP["P"])
+    ARTP["V"] = np.array([[-wd / 2, 0, -hgt / 2], [wd / 2, 0.02, hgt / 2]])
 if ARTP is not None:
     _V = ARTP["V"]; _lo, _hi = _V.min(0), _V.max(0); _c = 0.5 * (_lo + _hi); _h = np.maximum(0.5 * (_hi - _lo), 0.006)
     _hinge = np.linalg.norm(ARTP["P"][-1][:3, :3] - ARTP["P"][0][:3, :3]) > 1e-3
