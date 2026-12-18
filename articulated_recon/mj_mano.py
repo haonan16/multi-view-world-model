@@ -176,6 +176,11 @@ def body(i, indent):
     if i:
         for a, ax in zip("xyz", ("1 0 0", "0 1 0", "0 0 1")):
             s += f'{indent} <joint name="j{i}{a}" type="hinge" axis="{ax}" range="-3.1 3.1" damping="0.05" armature="0.001"/>\n'
+    if HANDMESH and i in HPARTS:                                # MANO surface piece of this bone (convex hull in MuJoCo)
+        s += f'{indent} <geom type="mesh" mesh="hp{i}" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="{0.05 if i == 0 else 0.01}" contype="2" conaffinity="1" condim="4"/>\n'
+        for c in child[i]:
+            s += body(c, indent + " ")
+        return s + f"{indent}</body>\n"
     ends = [Jr_[c] - Jr_[i] for c in child[i]] if i else []
     if i in TIPS:
         ends = [vs[TIPS[i]] - Jr_[i]]
@@ -204,9 +209,18 @@ Rt[:, 0] /= np.linalg.norm(Rt[:, 0]); Rt[:, 1] = np.cross(Rt[:, 2], Rt[:, 0])
 H, W = int(z["H"]), int(z["W"]); K0, C0 = z["K0"], z["c2w0"]
 fovy = np.degrees(2 * np.arctan(H / 2 / K0[1, 1]))
 Rc = C0[:3, :3] @ np.diag([1, -1, -1])
+HANDMESH = os.environ.get("HANDMESH") == "1"
+HPARTS = {}
+if HANDMESH:                                                   # rest-pose MANO vertices split by dominant skinning bone
+    lab_ = Wt.argmax(1).numpy()
+    for i_ in range(16):
+        P_ = vs[lab_ == i_] - Jr_[i_]
+        if len(P_) >= 8:
+            HPARTS[i_] = " ".join(f"{x:.5f}" for x in P_.reshape(-1))
 xml = f"""<mujoco model="mano_{n}">
  <option timestep="0.002" integrator="implicitfast" gravity="{-9.81 * pn[0]:.4f} {-9.81 * pn[1]:.4f} {-9.81 * pn[2]:.4f}" cone="elliptic" impratio="10"/>
  <visual><global offwidth="{W}" offheight="{H}"/><quality shadowsize="2048"/></visual>
+ <asset>{"".join(f'<mesh name="hp{i_}" vertex="{v_}"/>' for i_, v_ in HPARTS.items())}</asset>
  <worldbody>
   <light pos="{C0[0, 3]:.3f} {C0[1, 3]:.3f} {C0[2, 3]:.3f}" dir="{-pn[0]:.3f} {-pn[1]:.3f} {-pn[2]:.3f}" directional="true"/>
   <camera name="view0" pos="{C0[0, 3]:.5f} {C0[1, 3]:.5f} {C0[2, 3]:.5f}" quat="{fq(Rc)}" fovy="{fovy:.3f}"/>
