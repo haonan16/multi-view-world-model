@@ -215,10 +215,11 @@ if HANDMESH:                                                   # rest-pose MANO 
     lab_ = Wt.argmax(1).numpy()
     for i_ in range(16):
         P_ = vs[lab_ == i_] - Jr_[i_]
+        sh_ = float(os.environ.get("MESH_SHRINK", 1.0)); P_ = P_.mean(0) + sh_ * (P_ - P_.mean(0))   # no overlap at joints
         if len(P_) >= 8:
             HPARTS[i_] = " ".join(f"{x:.5f}" for x in P_.reshape(-1))
 xml = f"""<mujoco model="mano_{n}">
- <option timestep="0.002" integrator="implicitfast" gravity="{-9.81 * pn[0]:.4f} {-9.81 * pn[1]:.4f} {-9.81 * pn[2]:.4f}" cone="elliptic" impratio="10"/>
+ <option timestep="{os.environ.get('DT', '0.002')}" integrator="implicitfast" gravity="{-9.81 * pn[0]:.4f} {-9.81 * pn[1]:.4f} {-9.81 * pn[2]:.4f}" cone="elliptic" impratio="10"/>
  <visual><global offwidth="{W}" offheight="{H}"/><quality shadowsize="2048"/></visual>
  <asset>{"".join(f'<mesh name="hp{i_}" vertex="{v_}"/>' for i_, v_ in HPARTS.items())}</asset>
  <worldbody>
