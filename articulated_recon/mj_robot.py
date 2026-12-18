@@ -158,11 +158,32 @@ def build_xml(robot, F, name, mdir):
     tp = c0 - (c0 @ n + d) * n                                     # table point under the scene
     Rt = np.eye(3); Rt[:, 2] = n; Rt[:, 0] = np.cross([0, 1, 0] if abs(n[1]) < 0.9 else [1, 0, 0], n); Rt[:, 0] /= np.linalg.norm(Rt[:, 0]); Rt[:, 1] = np.cross(n, Rt[:, 0])
     objs += f'<geom name="table" type="box" size="1 1 0.01" pos="{vec(tp - n * 0.01)}" quat="{quat(Rt)}" rgba="0.42 0.42 0.46 1" friction="1 0.01 0.001" contype="1" conaffinity="3"/>'
+    ART = os.environ.get("ARTIC") == "1" and any(o["name"] == "part" for o in F["objects"])
     for o in F["objects"]:
         V = np.asarray(o["mesh"][0], float); P0 = np.asarray(o["poses"][0], float)
+        if ART and o["name"] == "part":
+            # articulated part: one joint (hinge about the panel's local z at the hinge edge, or slide along the front
+            # normal = local y), starting at the first keyframe's state; moved only by contact with the gripper
+            Pl = np.asarray(o["poses"][-1], float)
+            hinge_ = np.linalg.norm(Pl[:3, :3] - P0[:3, :3]) > 1e-3
+            hp_ = np.ptp(V, 0) / 2; op_ = V.min(0) + hp_
+            ax_l = P0[:3, :3].T @ n                                   # hinges are vertical: the table normal
+            jt = f'<joint name="part_j" type="hinge" axis="{vec(ax_l)}" range="-3.2 3.2" damping="2" armature="0.05"/>' if hinge_ else \
+                 '<joint name="part_j" type="slide" axis="0 1 0" range="-0.4 0.4" damping="5"/>'
+            objs += (f'<body name="part" pos="{vec(P0[:3, 3])}" quat="{quat(P0[:3, :3])}">{jt}'
+                     f'<geom type="box" size="{vec(np.maximum(hp_, 0.006))}" pos="{vec(op_)}" rgba="0.3 0.6 1 1" mass="0.3" friction="{FRIC} 0.02 0.001" condim="4" contype="1" conaffinity="3"/></body>')
+            continue
         h = np.maximum(np.ptp(V, 0) / 2, 0.006); off = V.min(0) + h
         c = P0[:3, :3] @ off + P0[:3, 3]
+        if os.environ.get("EXTRUDE") == "1":                    # depth sees only the top: the object reaches down to the table
+            ia = int(np.argmax(np.abs(P0[:3, :3].T @ n)))
+            top = c @ n + d + h[ia] * abs(P0[:3, ia] @ n)          # top height above the table
+            if top > 2 * h[ia] * abs(P0[:3, ia] @ n):
+                h = h.copy(); h[ia] = top / (2 * abs(P0[:3, ia] @ n)); c = c - n * (c @ n + d - top / 2)
         col = "1 0.55 0.1 1" if o["name"] == "target" else ("0.3 0.6 1 1" if o["name"] in ("dest", "part") else "0.8 0.75 0.5 1")
+        if ART and o["name"] == "target":                       # the cabinet / microwave body is fixed
+            objs += f'<geom name="target_body" type="box" size="{vec(h)}" pos="{vec(c)}" quat="{quat(P0[:3, :3])}" rgba="{col}" contype="1" conaffinity="3"/>'
+            continue
         if o["name"] in ("target",) or o.get("type") == "free" and o["name"] != "part":
             # resting on the table: lift by the penetration so it does not explode at t=0
             objs += (f'<body name="{o["name"]}" pos="{vec(c + n * 0.002)}" quat="{quat(P0[:3, :3])}"><freejoint/>'
@@ -175,7 +196,8 @@ def build_xml(robot, F, name, mdir):
 <visual><global offwidth="1280" offheight="720"/></visual>
 <asset>{''.join(assets)}</asset>
 <worldbody><light pos="{vec(tp + n * 2)}" dir="{vec(-n)}" diffuse="0.8 0.8 0.8"/>{objs}{rob}</worldbody>
-<actuator>{''.join(f'<position joint="{j["name"]}" kp="3000" kv="150" ctrllimited="false"/>' for j in robot.active)}</actuator></mujoco>"""
+<actuator>{''.join(f'<position joint="{j["name"]}" kp="3000" kv="150" ctrllimited="false"/>' for j in robot.active)}</actuator>
+{'<contact><exclude body1="part" body2="world"/></contact>' if ART else ''}</mujoco>"""
 
 
 def run(name):
@@ -245,6 +267,53 @@ def run(name):
         if gripper:
             Q[hold_c, robot.dof - 2:] = 0.0
         T_traj = T
+    pj = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, "part_j")
+    if pj >= 0 and gripper:
+        # articulated: from the contact keyframe the gripper holds the panel edge and its TCP follows the handle along
+        # the joint's path (door arc / drawer line) from the contact state to the goal state, IK at 4 waypoints per
+        # keyframe interval (continuity with the previous waypoint)
+        kc = int(json.load(open(d / "complete.json")).get("contact_k", 0))
+        prt = [o for o in F["objects"] if o["name"] == "part"][0]; Pp = [np.asarray(P, float) for P in prt["poses"]]
+        sv_ = np.asarray(prt["joint"], float); hng = m.jnt_type[pj] == mujoco.mjtJoint.mjJNT_HINGE
+        bt = torch.as_tensor(np.asarray(F["robot"]["base"], float), dtype=torch.float32)[None]
+
+        def tcp_(q):
+            Hn = robot.fk(q, bt)[robot.hand_link]; return Hn[:, :3, 3] + Hn[:, :3, 2] * robot.tcp_off
+
+        with torch.no_grad():
+            tc_k = tcp_(torch.as_tensor(Qk[kc][None], dtype=torch.float32))[0].numpy()
+        lh = (np.linalg.inv(Pp[kc]) @ np.append(tc_k, 1))[:3]          # handle point in the part frame
+
+        def pose_at(sv):
+            P = Pp[0].copy(); ds = sv - sv_[0]
+            if hng:
+                nn_ = np.asarray(F["plane"][0], float); nn_ /= np.linalg.norm(nn_)
+                ax_ = P[:3, :3] @ (P[:3, :3].T @ nn_)                     # = table normal (same as the MJCF joint axis)
+                sgn_ = np.sign(P[:3, 2] @ nn_) or 1.0
+                P[:3, :3] = Rot.from_rotvec(ax_ * sgn_ * ds * np.pi / 2).as_matrix() @ P[:3, :3]
+            else:
+                P[:3, 3] = P[:3, 3] + P[:3, 1] * 0.25 * ds
+            return P
+        W = [Qk[t].copy() for t in range(kc + 1)]; qprev = Qk[kc].copy(); fo = 0.0
+        ss = np.linspace(sv_[kc], sv_[-1], 4 * max(T - 1 - kc, 1) + 1)[1:]
+        for sv in ss:
+            g = torch.as_tensor((pose_at(sv) @ np.append(lh, 1))[:3], dtype=torch.float32)
+            q = torch.tensor(qprev[None], dtype=torch.float32, requires_grad=True); opt = torch.optim.Adam([q], lr=0.01)
+            for _ in range(300):
+                L = ((tcp_(q)[0] - g) ** 2).sum() + 1e-3 * ((q - torch.as_tensor(qprev[None], dtype=torch.float32)) ** 2).sum()
+                opt.zero_grad(); L.backward(); opt.step()
+            qprev = q.detach().numpy()[0].astype(float); W.append(qprev.copy())
+        W = np.stack(W)
+        for i in range(kc + 1, len(W)):
+            W[i, robot.dof - 2:] = fo                                   # fingers shut on the panel edge
+        W[kc, robot.dof - 2:] = float(robot.hi[robot.dof - 1])
+        W = np.concatenate([W[:kc + 1], W[kc:kc + 1], W[kc + 1:]])       # dwell: close on the edge before pulling
+        W[kc + 1, robot.dof - 2:] = fo
+        n_ctrl = int((len(W) - 1) * SEG_S * CTRL_HZ / 2) + 1
+        Q = fft_traj(W, n_ctrl)
+        x = np.linspace(0, len(W) - 1, n_ctrl)
+        for c in range(robot.dof - 2, robot.dof):
+            Q[:, c] = np.interp(x, np.arange(len(W)), W[:, c])
     Q = np.clip(Q, [m.jnt_range[j][0] if m.jnt_limited[j] else -1e9 for j in jid], [m.jnt_range[j][1] if m.jnt_limited[j] else 1e9 for j in jid])
     Qd = np.gradient(Q, 1 / CTRL_HZ, axis=0); Qdd = np.gradient(Qd, 1 / CTRL_HZ, axis=0)
     dd.qpos[qa] = Q[0]; mujoco.mj_forward(m, dd)
@@ -267,7 +336,7 @@ def run(name):
     # use a fixed MJCF camera instead (exact pose)
     frames, taus, errs = [], [], []
     steps = SIM_HZ // CTRL_HZ
-    tid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "target")
+    tid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "part" if pj >= 0 else "target")
     Kp, Kd = 400.0, 40.0
     rob_bodies = set(range(mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "robot_base"), m.nbody))
     nrm = -m.opt.gravity / np.linalg.norm(m.opt.gravity)
@@ -315,6 +384,13 @@ def run(name):
         cv2.putText(row, f"t={i / CTRL_HZ:.1f}s  keyframe~{k}", (8, 22), 0, 0.6, (255, 255, 255), 2)
         vid.append(row)
     iio.imwrite(OUT / f"{name}{'__' + VAR if VAR else ''}.mp4", np.stack(vid), fps=15, codec="libx264", macro_block_size=8)
+    if pj >= 0:
+        prt = [o for o in F["objects"] if o["name"] == "part"][0]; sv_ = np.asarray(prt["joint"], float)
+        hinge_ = m.jnt_type[pj] == mujoco.mjtJoint.mjJNT_HINGE
+        goal_j = (sv_[-1] - sv_[0]) * (np.pi / 2 if hinge_ else 0.25)
+        end_j = float(dd.qpos[m.jnt_qposadr[pj]])
+        art = dict(part_joint_goal=float(goal_j), part_joint_end=end_j,
+                   part_progress=float(end_j / goal_j) if abs(goal_j) > 1e-6 else 0.0)
     ok_ = [r for r in icp_rep if r and r["accepted"]]
     rep = dict(plan=os.environ.get("PLAN", "0"), variant=VAR or "default", seg_s=SEG_S, friction=FRIC, mass=MASS, icp=os.environ.get("ICP", "1"), icp_keyframes_registered=f"{len(ok_)}/{T}",
                icp_residual_mm=(f"{np.median([r['before_mm'] for r in ok_]):.1f} -> {np.median([r['after_mm'] for r in ok_]):.1f}" if ok_ else None),
@@ -337,6 +413,8 @@ def run(name):
         rep.update(contact_steps=int(contact_steps), lift_mm=lift * 1000, end_lift_mm=float((dd.xpos[tid] @ nrm - h0) * 1000), target_end_err_mm=float(np.linalg.norm(got - want) * 1000),
                    target_recon_move_mm=float(np.linalg.norm(want - start) * 1000),
                    target_sim_move_mm=float(np.linalg.norm(got - start) * 1000))
+    if pj >= 0:
+        rep.update(art)
     json.dump(rep, open(OUT / f"{name}{'__' + VAR if VAR else ''}.json", "w"), indent=1)
     print(json.dumps(rep), flush=True)
 
