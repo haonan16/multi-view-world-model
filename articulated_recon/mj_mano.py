@@ -335,6 +335,9 @@ if os.environ.get("GSYN") == "1" and ttype == "carry" and held.any():
             v_ = v_[0]; sd_t = sdf(v_[tips])
             L = 10 * (sd_t ** 2).sum()                                          # pads on the surface
             dth = v_[745] - cb; dfi = 0.5 * (v_[317] + v_[445]) - cb
+            if os.environ.get("GSYN_SIDE") == "1":                # pinch across the sides (horizontal opposition)
+                dth = dth - (dth @ upt) * upt; dfi = dfi - (dfi @ upt) * upt
+                L = L + 20 * (((v_[745] - cb) @ upt) ** 2 + ((0.5 * (v_[317] + v_[445]) - cb) @ upt) ** 2)   # pads at mid-height
             L = L + 5 * torch.relu((dth * dfi).sum() / (dth.norm() * dfi.norm() + 1e-6) + 0.5)   # opposition
             pen = sdf(v_[::3]); L = L + 50 * (torch.relu(-pen) ** 2).sum()      # no penetration
             ht_ = v_[::3] @ upt + float(pdist); L = L + 50 * (torch.relu(0.002 - ht_) ** 2).sum()   # above the table
