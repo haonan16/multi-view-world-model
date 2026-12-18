@@ -263,6 +263,12 @@ def run(name):
         tg0 = [o for o in F["objects"] if o["name"] == "target"][0]
         Vt = np.asarray(tg0["mesh"][0], float); P0t = np.asarray(tg0["poses"][0], float); ht = np.ptp(Vt, 0) / 2
         ct = P0t[:3, :3] @ (Vt.min(0) + ht) + P0t[:3, 3]
+        tb_ = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "target")
+        if tb_ >= 0:                                                   # plan from where the object comes to rest
+            ds_ = mujoco.MjData(m); ds_.qpos[qa] = Qk[0]; ds_.ctrl[:] = Qk[0]; mujoco.mj_forward(m, ds_)
+            for _ in range(300):
+                ds_.ctrl[:] = Qk[0]; mujoco.mj_step(m, ds_)
+            ct = ds_.xpos[tb_].copy()
         r_ = float(np.abs(P0t[:3, :3].T @ dirv) @ ht)                  # object half-size along the push direction
         hgt = float(ct @ nrm_ + float(F["plane"][1]))                  # centre height above the table
         mid = ct - nrm_ * (hgt / 2)                                    # mid-height of the object (on its column)

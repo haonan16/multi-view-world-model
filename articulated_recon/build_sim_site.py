@@ -38,8 +38,15 @@ def success(n, d):
     return False, 1e9
 
 
+EXCLUDED = {   # failed the visual check although the numbers pass
+    "rh20t_19": "pool ball settles inside the visual-only pool-table box: the hit is not visible",
+}
+
+
 def best(n):
     """(video, json) of the best successful sim run of scene n over the default and all variants, else None"""
+    if n in EXCLUDED:
+        return None
     c = [(MJ / f"{n}.mp4", MJ / f"{n}.json")] + [(Path(j[:-5] + ".mp4"), Path(j)) for j in glob.glob(str(MJ / "variants" / f"{n}__*.json"))]
     ok = []
     for v, j in c:
