@@ -136,6 +136,7 @@ for t in range(T):
 Wc = [HC[t] @ np.linalg.inv(HF[t]) @ Wfit[t] for t in range(T)]
 # ---- variants (env): VARIANT name, SEC per keyframe interval, FRIC, OMASS (kg), FLEX_SCALE, EARLY (s the hand closes
 # before the grasp keyframe), PRESS_OFF (m: press / touch / push contact stopped short along the table normal)
+SOFT = 'solref="0.02 1" solimp="0.8 0.95 0.003"' if os.environ.get("SOFT") == "1" else ""   # soft hand contacts
 VARIANT = os.environ.get("VARIANT", ""); FRIC = float(os.environ.get("FRIC", 1.5)); OMASS = float(os.environ.get("OMASS", 0.08))
 FLEX_SCALE = float(os.environ.get("FLEX_SCALE", 1.0)); EARLY = float(os.environ.get("EARLY", 0.0)); PRESS_OFF = float(os.environ.get("PRESS_OFF", 0.0))
 if PRESS_OFF and str(z["type"]) in ("press", "touch", "push"):
@@ -177,7 +178,7 @@ def body(i, indent):
         for a, ax in zip("xyz", ("1 0 0", "0 1 0", "0 0 1")):
             s += f'{indent} <joint name="j{i}{a}" type="hinge" axis="{ax}" range="-3.1 3.1" damping="0.05" armature="0.001"/>\n'
     if HANDMESH and i in HPARTS:                                # MANO surface piece of this bone (convex hull in MuJoCo)
-        s += f'{indent} <geom type="mesh" mesh="hp{i}" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="{0.05 if i == 0 else 0.01}" contype="2" conaffinity="1" condim="4"/>\n'
+        s += f'{indent} <geom type="mesh" mesh="hp{i}" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="{0.05 if i == 0 else 0.01}" contype="2" conaffinity="1" {SOFT} condim="4"/>\n'
         for c in child[i]:
             s += body(c, indent + " ")
         return s + f"{indent}</body>\n"
@@ -186,15 +187,15 @@ def body(i, indent):
         ends = [vs[TIPS[i]] - Jr_[i]]
     r = 0.0085 if i < 13 else 0.0095
     for e in ends:
-        s += f'{indent} <geom type="capsule" fromto="0 0 0 {e[0]:.5f} {e[1]:.5f} {e[2]:.5f}" size="{r}" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="0.01" contype="2" conaffinity="1"/>\n'
+        s += f'{indent} <geom type="capsule" fromto="0 0 0 {e[0]:.5f} {e[1]:.5f} {e[2]:.5f}" size="{r}" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="0.01" contype="2" conaffinity="1" {SOFT}/>\n'
     if i == 0:                                                  # palm: capsules wrist -> finger bases + across bases
         bases = [1, 4, 10, 7]
         for b in bases + [13]:
             e = Jr_[b]
-            s += f'{indent} <geom type="capsule" fromto="0 0 0 {e[0]:.5f} {e[1]:.5f} {e[2]:.5f}" size="0.013" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="0.05" contype="2" conaffinity="1"/>\n'
+            s += f'{indent} <geom type="capsule" fromto="0 0 0 {e[0]:.5f} {e[1]:.5f} {e[2]:.5f}" size="0.013" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="0.05" contype="2" conaffinity="1" {SOFT}/>\n'
         for a_, b_ in zip(bases[:-1], bases[1:]):
             e1, e2 = Jr_[a_], Jr_[b_]
-            s += f'{indent} <geom type="capsule" fromto="{e1[0]:.5f} {e1[1]:.5f} {e1[2]:.5f} {e2[0]:.5f} {e2[1]:.5f} {e2[2]:.5f}" size="0.012" rgba="0.95 0.75 0.65 1" mass="0.02" contype="2" conaffinity="1"/>\n'
+            s += f'{indent} <geom type="capsule" fromto="{e1[0]:.5f} {e1[1]:.5f} {e1[2]:.5f} {e2[0]:.5f} {e2[1]:.5f} {e2[2]:.5f}" size="0.012" rgba="0.95 0.75 0.65 1" mass="0.02" contype="2" conaffinity="1" {SOFT}/>\n'
     for c in child[i]:
         s += body(c, indent + " ")
     return s + f"{indent}</body>\n"
@@ -389,6 +390,12 @@ if PLAN:
         for t in range(kr + 1, T):
             WP.append(Q[t]); GP.append(0.0)
     WP = np.stack(WP); GP = np.array(GP)
+    if os.environ.get("HOLD_MIN"):                             # while holding, keep the wrist clear of the table
+        hm_ = float(os.environ["HOLD_MIN"])
+        for i_ in np.where(GP > 0.5)[0]:
+            h_ = WP[i_, :3] @ up + pdist
+            if h_ < hm_:
+                WP[i_, :3] = WP[i_, :3] + (hm_ - h_) * up
     NS = int(SEC * FPS * (len(WP) - 1)) + 1
     Qd = fft_resample(WP, NS)
     gc = np.interp(np.linspace(0, len(WP) - 1, NS), np.arange(len(WP)), GP)

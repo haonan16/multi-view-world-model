@@ -78,12 +78,13 @@ at mid-height, pushes 10 cm, leaves upward.
 Grasp alignment (`GALIGN=1`): gripper rotated about the table normal so the fingers close across the object's
 narrowest horizontal side.
 Result (videos checked by eye): robot 11 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
-12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 3 / 20 (human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
+12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 4 / 20 (human_27 handset onto the phone; human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
 approach from above). Hands: contact-adaptive grasp (`ADAPT=1`: each finger closes until it touches, then
 squeezes) and grasp synthesis (`GSYN=1`: MANO wrist + 45-D fingers optimised so thumb / index / middle pads touch
 opposite box faces, no penetration; pads 1-9 mm), an open-hand approach and a MANO-mesh hand (`HANDMESH=1`: convex hull of each bone's
-vertices instead of capsules) lift objects but none is carried to its destination in physics yet (mesh hulls overlap at
-the joints and some runs blow up) (human_27 handset lifted, left behind). Proxy tasks (annotation type stands in for the instruction): rh20t_7 "cover the box" = press on
+vertices instead of capsules) lift objects but none is carried to its destination in physics yet ; diagnosed blow-ups: the
+hand overlaps the object (up to 2 cm) and is driven into the table; soft hand contacts (`SOFT=1`) + wrist kept 6 cm
+above the table while holding (`HOLD_MIN=0.06`) remove them -> human_27 handset carried onto the phone (on its edge)) (human_27 handset lifted, left behind). Proxy tasks (annotation type stands in for the instruction): rh20t_7 "cover the box" = press on
 top, rh20t_56 "play Jenga" = touch the tower, human_11 "stir the beaker" = touch the beaker.
 Failing: objects not lifted or dropped (robots 1, 2, 12, 20, 21, 55), drawers / doors (not modelled in MJCF), hand
 carries to a destination (fixed finger curl, capsule fingers vs 2-5 cm objects: needs grasp synthesis).
