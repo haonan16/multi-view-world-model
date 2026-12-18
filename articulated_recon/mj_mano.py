@@ -365,7 +365,23 @@ if os.environ.get("APPROACH") == "1" and ttype in ("press", "touch"):
 
     def _u(q, dz):
         q = q.copy(); q[:3] = q[:3] + dz * up; return q
-    Q = np.concatenate([Q[:kc_], [_u(Q[kc_], 0.08), Q[kc_], Q[kc_], _u(Q[kc_], 0.08)], Q[kc_ + 1:]])
+    if os.environ.get("TIPFIX") == "1":
+        # put the MANO index fingertip (not the old hand's TCP) on the object's top face, under the fingertip
+        _tg = next((k for k, o in enumerate(objs) if o["free"]), None)
+        if _tg is not None:
+            _jn = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i in range(1, 16) for a in "xyz"]
+            _qa = [M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in _jn]
+            _D = mujoco.MjData(M); _D.qpos[np.array(_qa)] = Q[kc_]; mujoco.mj_kinematics(M, _D)
+            b2, b3 = [mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}") for i in (2, 3)]
+            tip = _D.xpos[b3] + 0.8 * (_D.xpos[b3] - _D.xpos[b2])
+            Po = OP[_tg][0].copy(); eo = np.array(objs[_tg]["ext"]) / 2
+            lowc = min(((Po[:3, :3] * eo) @ np.array(s_)) @ pn for s_ in np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).T.reshape(-1, 3))
+            Po[:3, 3] -= (Po[:3, 3] @ pn + pdist + lowc - 0.0005) * pn
+            lq = Po[:3, :3].T @ (tip - Po[:3, 3]); lq = np.clip(lq, -0.8 * eo, 0.8 * eo)
+            hu = float(np.abs(Po[:3, :3].T @ up) @ eo)
+            goal = Po[:3, :3] @ lq + Po[:3, 3]; goal = goal - (goal - Po[:3, 3]) @ up * up + up * (hu + 0.008)
+            Q[kc_][:3] = Q[kc_][:3] + (goal - tip)
+    Q = np.concatenate([Q[:1] if os.environ.get("DIRECT") == "1" else Q[:kc_], [_u(Q[kc_], 0.08), Q[kc_], Q[kc_], _u(Q[kc_], 0.08)], Q[kc_ + 1:]])
 PLAN = os.environ.get("PLAN") == "1" and ttype == "carry" and held.any()
 if PLAN:
     # S4D-style grasp primitive (as for the robots): pre-grasp 8 cm above the reconstructed grasp with the hand open,
