@@ -469,7 +469,42 @@ if os.environ.get("APPROACH") == "1" and ttype in ("press", "touch"):
             Q[kc_][:3] = Q[kc_][:3] + (goal - tip)
     Q = np.concatenate([np.stack([Q[0], _u(Q[0], 0.12)]) if os.environ.get("DIRECT") == "1" else Q[:kc_], [_u(Q[kc_], 0.08), Q[kc_], Q[kc_], _u(Q[kc_], 0.08)], Q[kc_ + 1:kc_ + 1] if os.environ.get("DIRECT") == "1" else Q[kc_ + 1:]])
 PLAN = os.environ.get("PLAN") == "1" and ttype == "carry" and held.any()
-if ARTP is not None:
+WIPE = os.environ.get("WIPE") == "1" and any(w in str(z["task"]).lower() for w in ("clean", "wipe"))
+if WIPE:
+    # wipe: palm face-down on the cloth, press lightly, drag it along the predicted direction and half-way back, retreat
+    _tg = next((k for k, o in enumerate(objs) if o["free"]), None)
+    Po = OP[_tg][0]; eo = np.array(objs[_tg]["ext"]) / 2; hu = float(np.abs(Po[:3, :3].T @ up) @ eo)
+    _jn = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i in range(1, 16) for a in "xyz"]
+    _qa = np.array([M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in _jn])
+    _bd = {i: mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}") for i in (0, 1, 4, 7, 10)}
+    q0 = Q[0].copy(); q0[6:] = 0.0                                   # flat hand
+    Dk_ = mujoco.MjData(M); Dk_.qpos[_qa] = q0; mujoco.mj_kinematics(M, Dk_)
+    nrm_p = np.cross(Dk_.xpos[_bd[4]] - Dk_.xpos[_bd[0]], Dk_.xpos[_bd[10]] - Dk_.xpos[_bd[0]]); nrm_p /= np.linalg.norm(nrm_p)
+    Rw0 = Rot.from_euler("XYZ", q0[3:6]).as_matrix(); pal_l = Rw0.T @ nrm_p        # palm normal in the wrist frame (either side)
+    best = None
+    for sg in (1, -1):
+        Ra = Rot.align_vectors([-up], [sg * nrm_p])[0].as_matrix(); Rn = Ra @ Rw0
+        if best is None or np.linalg.norm(Rot.from_matrix(Ra).as_rotvec()) < best[0]:
+            best = (np.linalg.norm(Rot.from_matrix(Ra).as_rotvec()), Rn)
+    qp = q0.copy(); qp[3:6] = Rot.from_matrix(best[1]).as_euler("XYZ")
+    Dk_.qpos[_qa] = qp; mujoco.mj_kinematics(M, Dk_)
+    palm_c = 0.4 * Dk_.xpos[_bd[0]] + 0.6 * np.mean([Dk_.xpos[_bd[i]] for i in (1, 4, 7, 10)], 0)
+    top = Po[:3, 3] + up * (hu + 0.008)
+    qp[:3] = qp[:3] + (top - palm_c)
+    dv = OP[_tg][-1][:3, 3] - OP[_tg][0][:3, 3]; dv -= (dv @ up) * up
+    if np.linalg.norm(dv) < 0.05:
+        dv = Wc[-1][:3, 3] - Wc[0][:3, 3]; dv -= (dv @ up) * up
+    dv = dv / (np.linalg.norm(dv) + 1e-9) * min(max(np.linalg.norm(dv), 0.1), 0.2)
+    def _u(q, dz):
+        q = q.copy(); q[:3] = q[:3] + dz * up; return q
+    def _m(q, v):
+        q = q.copy(); q[:3] = q[:3] + v; return q
+    press = _u(qp, -0.006)
+    WP = np.stack([Q[0], _u(Q[0], 0.12), _u(qp, 0.08), press, _m(press, 0.5 * dv), _m(press, dv), _m(press, 0.5 * dv), _u(_m(press, 0.5 * dv), 0.1)])
+    GP = np.zeros(len(WP))
+    NS = int(SEC * FPS * (len(WP) - 1)) + 1
+    Qd = fft_resample(WP, NS); gc = np.zeros(NS); _hk = []; PLAN = True
+elif ARTP is not None:
     # drawer / door: fingertip on the handle (from above), grip, move the handle along the joint path from the start to
     # the goal state, release, retreat
     kc_ = int(json.load(open(ROOT / "results/real_v2" / f"kf_p_{n}_pred_s1.0r24" / "complete.json")).get("contact_k", 1))
@@ -684,6 +719,7 @@ if ARTP is not None:
 if kd_pour is not None:
     out["pour_tilt_over_dest_deg"] = pour_tilt[0]
 out["slip_pauses"] = int(npause)
+out["wipe"] = bool(WIPE)
 out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN); out["adaptive_grasp"] = ADAPT
 json.dump(out, open(VD / f"{NN}.json", "w"), indent=1)
 print(json.dumps(rep), flush=True)

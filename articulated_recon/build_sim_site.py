@@ -22,6 +22,8 @@ def success(n, d):
         return False, 1e9
     if d.get("wrist_track_end_mm", 0) > 30:
         return False, 1e9
+    if t == "carry" and d.get("wipe"):                            # wipe: cloth dragged >= 5 cm in contact, not lifted
+        return d["target_sim_move_mm"] >= 50 and d.get("lift_mm", 0) < 30, -d["target_sim_move_mm"]
     if t == "carry" and "pour_tilt_over_dest_deg" in d:          # pour: lifted, tilted >= 60 deg over the destination cup
         return d.get("lift_mm", 0) >= 15 and d["pour_tilt_over_dest_deg"] >= 60, -d["pour_tilt_over_dest_deg"]
     if t == "carry":
