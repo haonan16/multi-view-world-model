@@ -80,7 +80,8 @@ narrowest horizontal side.
 Direct approach (`DIRECT=1`): start pose -> pre-grasp, skipping predicted keyframes before the grasp (they swept
 through the object).
 Result (videos checked by eye): robot 14 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
-55 block moved to the right, 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 8 / 20 (human_16 toilet paper roll carried onto its holder (`CONDIM6=1`: torsional / rolling friction on
+55 block moved to the right, 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 9 / 20 (human_6 touch with the fingertip 3 cm above the top (`TIP_OFF`; stand-in for "sharpen the pencil");
+note: `PRESS_OFF` had no effect when `TIPFIX=1` (fixed: `TIP_OFF`); human_16 toilet paper roll carried onto its holder (`CONDIM6=1`: torsional / rolling friction on
 the hand, slow carry); human_27's earlier handset pass did not reproduce after later changes and was dropped; human_7, 26 touch (`HAND_MIN`: whole hand kept above the table,
 direct approach lifting first, motion ends at the retreat; stand-ins for "play Jenga" / "screw the lid onto the jar"); human_10, 14, 8 press (`TIPFIX=1`: MANO index fingertip put on the
 object's top, direct approach from above; 14 "cover the box" = press on top, 8 = first of three buttons only); human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,

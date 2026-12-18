@@ -395,7 +395,7 @@ if os.environ.get("APPROACH") == "1" and ttype in ("press", "touch"):
             Po[:3, 3] -= (Po[:3, 3] @ pn + pdist + lowc - 0.0005) * pn
             lq = Po[:3, :3].T @ (tip - Po[:3, 3]); lq = np.clip(lq, -0.8 * eo, 0.8 * eo)
             hu = float(np.abs(Po[:3, :3].T @ up) @ eo)
-            goal = Po[:3, :3] @ lq + Po[:3, 3]; goal = goal - (goal - Po[:3, 3]) @ up * up + up * (hu + 0.008)
+            goal = Po[:3, :3] @ lq + Po[:3, 3]; goal = goal - (goal - Po[:3, 3]) @ up * up + up * (hu + 0.008 + float(os.environ.get("TIP_OFF", 0.0)))
             Q[kc_][:3] = Q[kc_][:3] + (goal - tip)
     Q = np.concatenate([np.stack([Q[0], _u(Q[0], 0.12)]) if os.environ.get("DIRECT") == "1" else Q[:kc_], [_u(Q[kc_], 0.08), Q[kc_], Q[kc_], _u(Q[kc_], 0.08)], Q[kc_ + 1:kc_ + 1] if os.environ.get("DIRECT") == "1" else Q[kc_ + 1:]])
 PLAN = os.environ.get("PLAN") == "1" and ttype == "carry" and held.any()
