@@ -77,8 +77,10 @@ Push (`PUSH=1`): direction = predicted TCP motion after contact on the table pla
 at mid-height, pushes 10 cm, leaves upward.
 Grasp alignment (`GALIGN=1`): gripper rotated about the table normal so the fingers close across the object's
 narrowest horizontal side.
-Result (videos checked by eye): robot 11 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
-12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 4 / 20 (human_27 handset onto the phone; human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
+Direct approach (`DIRECT=1`): start pose -> pre-grasp, skipping predicted keyframes before the grasp (they swept
+through the object).
+Result (videos checked by eye): robot 12 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
+55 block moved to the right, 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 4 / 20 (human_27 handset onto the phone; human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
 approach from above). Hands: contact-adaptive grasp (`ADAPT=1`: each finger closes until it touches, then
 squeezes) and grasp synthesis (`GSYN=1`: MANO wrist + 45-D fingers optimised so thumb / index / middle pads touch
 opposite box faces, no penetration; pads 1-9 mm), an open-hand approach and a MANO-mesh hand (`HANDMESH=1`: convex hull of each bone's

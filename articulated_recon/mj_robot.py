@@ -338,7 +338,7 @@ def run(name):
                 L = ((H_[:3, 3] + H_[:3, 2] * robot.tcp_off - pt) ** 2).sum() + 0.1 * ((H_[:3, :3] - Gt) ** 2).sum()
                 opt.zero_grad(); L.backward(); opt.step()
             Qk = Qk.copy(); Qk[kg] = q.detach().numpy()[0]
-        W = [g(Qk[t], fo) for t in range(kg)]
+        W = [g(Qk[t], fo) for t in ((0,) if os.environ.get("DIRECT") == "1" else range(kg))]   # DIRECT: start -> pre-grasp
         W += [g(above(Qk[kg], 0.10), fo), g(Qk[kg], fo), g(Qk[kg], 0.0), g(Qk[kg], 0.0), g(above(Qk[kg], 0.10), 0.0)]
         W += [g(Qk[t], 0.0) for t in range(kg + 1, min(kr, T))]
         if kr < T:
