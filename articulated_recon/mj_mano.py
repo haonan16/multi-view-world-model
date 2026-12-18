@@ -242,7 +242,7 @@ for k, o in enumerate(objs):
         ia = int(np.argmin(e)); R_ = P0[:3, :3]
         ax = R_[:, ia] * (np.sign(R_[:, ia] @ pn) or 1.0)
         Ra = Rot.align_vectors([pn], [ax])[0].as_matrix(); P0[:3, :3] = Ra @ R_
-        OP[k] = np.array([P0.copy() for _ in OP[k]])          # the same rest pose for planning
+        OP[k] = np.array([np.concatenate([np.concatenate([Ra @ T_[:3, :3], T_[:3, 3:]], 1), T_[3:]]) for T_ in OP[k]])   # keep the planned path
     if ARTP is not None and o["free"]:                       # the cabinet body is fixed; only its drawer / door moves
         xml += f'  <geom name="target_body" type="box" pos="{P0[0, 3]:.5f} {P0[1, 3]:.5f} {P0[2, 3]:.5f}" quat="{fq(P0[:3, :3])}" size="{e[0]:.4f} {e[1]:.4f} {e[2]:.4f}" rgba="0.85 0.8 0.6 1" contype="1" conaffinity="3"/>\n'
         continue
