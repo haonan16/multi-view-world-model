@@ -239,7 +239,7 @@ def run(name):
             return q.detach().numpy()[0].astype(float)
         off_ = float(os.environ["PRESS_OFF"])
         if os.environ.get("APPROACH") == "1":                     # approach / leave the contact from straight above
-            Qk = np.concatenate([Qk[:kc], [up_(Qk[kc], 0.08), up_(Qk[kc], off_), up_(Qk[kc], off_), up_(Qk[kc], 0.08)], Qk[kc + 1:]])
+            Qk = np.concatenate([Qk[:1] if os.environ.get("DIRECT") == "1" else Qk[:kc], [up_(Qk[kc], 0.08), up_(Qk[kc], off_), up_(Qk[kc], off_), up_(Qk[kc], 0.08)], Qk[kc + 1:]])
         else:
             Qk = Qk.copy(); Qk[kc] = up_(Qk[kc], off_)
         Qk[:, robot.dof - 2:] = 0.0
