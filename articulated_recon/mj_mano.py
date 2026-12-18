@@ -359,6 +359,11 @@ def fft_resample(x, n_out):
 
 
 SEC = float(os.environ.get("SEC", 1.0)); FPS = 30
+if os.environ.get("WRIST_MIN"):                         # a hand cannot be under the table (unobserved keyframes)
+    for t_ in range(len(Q)):
+        h_ = Q[t_][:3] @ up + pdist
+        if h_ < float(os.environ["WRIST_MIN"]):
+            Q[t_][:3] = Q[t_][:3] + (float(os.environ["WRIST_MIN"]) - h_) * up
 if os.environ.get("APPROACH") == "1" and ttype in ("press", "touch"):
     # contact subgoal approached and left from 8 cm straight above (no sweeping through the object)
     kc_ = int(json.load(open(ROOT / "results/real_v2" / f"kf_p_{n}_pred_s1.0r24" / "complete.json")).get("contact_k", 0))
