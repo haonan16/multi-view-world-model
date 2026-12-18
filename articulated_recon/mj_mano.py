@@ -264,6 +264,24 @@ for t in range(T):
 Q = np.stack(Q); Q[:, 3:6] = np.unwrap(Q[:, 3:6], axis=0)
 
 Qpre = None
+
+
+def _rest_pose(Po_default):
+    """the free target's pose after settling (hand lifted out of the way); tall boxes topple, others shift"""
+    if os.environ.get("REST_POSE") != "1":
+        return Po_default
+    tb_ = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "target")
+    if tb_ < 0:
+        return Po_default
+    jn_ = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i in range(1, 16) for a in "xyz"]
+    qa_ = np.array([M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in jn_])
+    Ds_ = mujoco.MjData(M); Ds_.qpos[qa_] = Q[0]; Ds_.qpos[qa_[:3]] += 0.3 * up; mujoco.mj_forward(M, Ds_)
+    for _ in range(600):
+        Ds_.ctrl[:] = Ds_.qpos[qa_]; mujoco.mj_step(M, Ds_)
+    P_ = np.eye(4); P_[:3, :3] = Ds_.xmat[tb_].reshape(3, 3); P_[:3, 3] = Ds_.xpos[tb_]
+    return P_
+
+
 if os.environ.get("GSYN") == "1" and ttype == "carry" and held.any():
     # grasp synthesis on the reconstructed object box: MANO wrist + 45-D finger pose optimised so the thumb and the
     # index / middle finger pads touch opposite faces of the box (signed distance 0), no hand vertex inside the box or
@@ -274,6 +292,7 @@ if os.environ.get("GSYN") == "1" and ttype == "carry" and held.any():
         Po = OP[_tg][0].copy(); eo = np.array(objs[_tg]["ext"]) / 2
         lowc = min(((Po[:3, :3] * eo) @ np.array(s_)) @ pn for s_ in np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).T.reshape(-1, 3))
         Po[:3, 3] -= (Po[:3, 3] @ pn + pdist + lowc - 0.0005) * pn
+        Po = _rest_pose(Po)
         cb = torch.tensor(Po[:3, 3], dtype=torch.float32); Rb_ = torch.tensor(Po[:3, :3], dtype=torch.float32)
         eb = torch.tensor(np.maximum(eo, 0.008), dtype=torch.float32)
         upt = torch.tensor(up, dtype=torch.float32)
@@ -339,6 +358,7 @@ if os.environ.get("PGRASP") == "1" and ttype == "carry" and held.any():
         Po = OP[_tg][0].copy(); eo = np.array(objs[_tg]["ext"]) / 2
         lowc = min(((Po[:3, :3] * eo) @ np.array(s_)) @ pn for s_ in np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).T.reshape(-1, 3))
         Po[:3, 3] -= (Po[:3, 3] @ pn + pdist + lowc - 0.0005) * pn
+        Po = _rest_pose(Po)
         hu = float(np.abs(Po[:3, :3].T @ up) @ eo)
         top = Po[:3, 3] + up * (hu + 0.012)
         wpos = top - Rw @ palm_c
