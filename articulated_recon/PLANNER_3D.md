@@ -71,7 +71,9 @@ otherwise < 60 mm from the 3D goal; press / touch = < 25 mm disturbance; push = 
 Object boxes are extended down to the table (`EXTRUDE=1`: depth sees only the top face, e.g. a 5 mm-tall block).
 Articulated parts (`ARTIC=1`): panel on a hinge (axis = table normal) / slide joint, gripper follows the handle path
 holding the panel edge -- does not open the microwave yet (rh20t_25).
-Result (videos checked by eye): robot 7 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
-6 push, 56 touch); hands 2 / 20 (human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200).
+Press / touch (`APPROACH=1 PRESS_OFF=d`): fingers closed into one tip, approach and leave the contact from 8 cm straight
+above; disturbance is measured from the settled object (objects that start floating settle first, `settle_mm`).
+Result (videos checked by eye): robot 9 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
+6 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 2 / 20 (human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200).
 Failing: objects not lifted or dropped (robots 1, 2, 12, 20, 21, 55), drawers / doors (not modelled in MJCF), hand
 carries to a destination (fixed finger curl, capsule fingers vs 2-5 cm objects: needs grasp synthesis).

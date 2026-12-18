@@ -219,8 +219,33 @@ def run(name):
         for t in range(1, T):
             c = [Qk[t, w] + k * np.pi for k in (-2, -1, 0, 1, 2) if lo_ <= Qk[t, w] + k * np.pi <= hi_]
             Qk[t, w] = min(c, key=lambda x: abs(x - Qk[t - 1, w]))
+    ctype = json.load(open(d / "complete.json")).get("type")
+    if ctype in ("press", "touch") and os.environ.get("PRESS_OFF") and "hand.urdf" not in str(robot.urdf):
+        # contact subgoal: fingers closed into one blunt tip, contact point PRESS_OFF above the surface (light press)
+        kc = int(json.load(open(d / "complete.json")).get("contact_k", 0))
+        nrm_ = np.asarray(F["plane"][0], float); nrm_ /= np.linalg.norm(nrm_)
+        bt_ = torch.as_tensor(np.asarray(F["robot"]["base"], float), dtype=torch.float32)[None]
+
+        def up_(qk, dz):
+            qr = torch.as_tensor(qk[None], dtype=torch.float32)
+            with torch.no_grad():
+                G = robot.fk(qr, bt_)[robot.hand_link][0].clone()
+            G[:3, 3] += torch.as_tensor(nrm_ * dz, dtype=torch.float32)
+            q = qr.clone().requires_grad_(True); opt = torch.optim.Adam([q], lr=0.01)
+            for _ in range(400):
+                Tq = robot.fk(q, bt_)[robot.hand_link][0]
+                L = ((Tq[:3, 3] - G[:3, 3]) ** 2).sum() + 0.05 * ((Tq[:3, :3] - G[:3, :3]) ** 2).sum() + 1e-4 * ((q - qr) ** 2).sum()
+                opt.zero_grad(); L.backward(); opt.step()
+            return q.detach().numpy()[0].astype(float)
+        off_ = float(os.environ["PRESS_OFF"])
+        if os.environ.get("APPROACH") == "1":                     # approach / leave the contact from straight above
+            Qk = np.concatenate([Qk[:kc], [up_(Qk[kc], 0.08), up_(Qk[kc], off_), up_(Qk[kc], off_), up_(Qk[kc], 0.08)], Qk[kc + 1:]])
+        else:
+            Qk = Qk.copy(); Qk[kc] = up_(Qk[kc], off_)
+        Qk[:, robot.dof - 2:] = 0.0
+        T = len(Qk)
     tg_ = [o for o in F["objects"] if o["name"] == "target"]
-    held = np.asarray(tg_[0].get("held", np.zeros(T, bool)), bool) if tg_ else np.zeros(T, bool)
+    held = np.asarray(tg_[0].get("held", np.zeros(T, bool)), bool) if tg_ and len(tg_[0].get("held", [])) == T else np.zeros(T, bool)
     gripper = "hand.urdf" not in str(robot.urdf)
     if os.environ.get("PLAN") == "1" and gripper and held.any():
         # S4D-style execution of the subgoals: grasp primitive around the reconstructed grasp keyframe (pre-grasp above
@@ -319,6 +344,7 @@ def run(name):
     dd.qpos[qa] = Q[0]; mujoco.mj_forward(m, dd)
     for _ in range(200):                                         # settle objects with the arm held
         dd.qpos[qa] = Q[0]; dd.qvel[va] = 0; dd.ctrl[:] = Q[0]; mujoco.mj_step(m, dd)
+    settled = dd.xpos.copy()                                       # object positions after settling, before the motion
     # camera = view 0 of the generated video
     K = obs.K[0]; c2w = Rb["c2w"][0]; H, W = obs.rgb.shape[2:4]
     cam = mujoco.MjvCamera(); cam.type = mujoco.mjtCamera.mjCAMERA_FREE
@@ -377,7 +403,7 @@ def run(name):
             continue
         i, qp = fr; d2.qpos[:] = qp; mujoco.mj_forward(m2, d2)
         ren2.update_scene(d2, camera="v0"); sim = ren2.render()
-        k = min(int(round(i / (n_ctrl - 1) * (T - 1))), T - 1)
+        Tp = len(pred); k = min(int(round(i / (n_ctrl - 1) * (Tp - 1))), Tp - 1)
         top = (pred[k] * 255).astype(np.uint8) if pred.dtype != np.uint8 else pred[k]
         blend = (0.5 * top[..., :3] + 0.5 * sim).astype(np.uint8)
         row = np.concatenate([top[..., :3], blend, sim], 1).copy()
@@ -412,7 +438,8 @@ def run(name):
             rep.update(dest_gap_mm=float(max(0.0, np.linalg.norm(dh) - rt - rd) * 1000), released=bool(dd.xpos[tid] @ nn < (lift * 0.5 + (start @ nn))) if lift > 0 else True)
         rep.update(contact_steps=int(contact_steps), lift_mm=lift * 1000, end_lift_mm=float((dd.xpos[tid] @ nrm - h0) * 1000), target_end_err_mm=float(np.linalg.norm(got - want) * 1000),
                    target_recon_move_mm=float(np.linalg.norm(want - start) * 1000),
-                   target_sim_move_mm=float(np.linalg.norm(got - start) * 1000))
+                   target_sim_move_mm=float(np.linalg.norm(got - settled[tid]) * 1000),     # moved by the robot
+                   settle_mm=float(np.linalg.norm(settled[tid] - start) * 1000))            # settling before the motion
     if pj >= 0:
         rep.update(art)
     json.dump(rep, open(OUT / f"{name}{'__' + VAR if VAR else ''}.json", "w"), indent=1)
