@@ -291,6 +291,13 @@ def fft_resample(x, n_out):
 
 
 SEC = float(os.environ.get("SEC", 1.0)); FPS = 30
+if os.environ.get("APPROACH") == "1" and ttype in ("press", "touch"):
+    # contact subgoal approached and left from 8 cm straight above (no sweeping through the object)
+    kc_ = int(json.load(open(ROOT / "results/real_v2" / f"kf_p_{n}_pred_s1.0r24" / "complete.json")).get("contact_k", 0))
+
+    def _u(q, dz):
+        q = q.copy(); q[:3] = q[:3] + dz * up; return q
+    Q = np.concatenate([Q[:kc_], [_u(Q[kc_], 0.08), Q[kc_], Q[kc_], _u(Q[kc_], 0.08)], Q[kc_ + 1:]])
 PLAN = os.environ.get("PLAN") == "1" and ttype == "carry" and held.any()
 if PLAN:
     # S4D-style grasp primitive (as for the robots): pre-grasp 8 cm above the reconstructed grasp with the hand open,
@@ -315,7 +322,7 @@ if PLAN:
     gc = np.interp(np.linspace(0, len(WP) - 1, NS), np.arange(len(WP)), GP)
     _hk = []
 else:
-    NS = int(SEC * FPS * (T - 1)) + 1
+    NS = int(SEC * FPS * (len(Q) - 1)) + 1
     Qd = fft_resample(Q, NS)
 _ts = np.arange(NS) / FPS / SEC                                  # keyframe time of each sample
 if not PLAN:
@@ -346,7 +353,10 @@ tgt = next((k for k, o in enumerate(objs) if o["free"]), None)
 tb = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "target") if tgt is not None else -1
 pred = z["rgb0"]; terr = []; csteps = 0; hpos = []
 hand_b = set(range(mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "hand_root"), M.nbody))
-p_start = Dd.xpos[tb].copy() if tb >= 0 else None
+p_recon = Dd.xpos[tb].copy() if tb >= 0 else None
+for _ in range(300):                                  # settle the objects with the hand held at its start pose
+    Dd.ctrl[:] = Qd[0]; Dd.qfrc_applied[:] = 0; mujoco.mj_step(M, Dd)
+p_start = Dd.xpos[tb].copy() if tb >= 0 else None     # disturbance is measured from the settled object
 for s in range(NS):
     Dd.ctrl[:] = Qd[s]; Dd.qfrc_applied[:] = 0; Dd.qfrc_applied[vadr] = tau_s[s]     # inverse-dynamics feedforward
     for _ in range(sub):
@@ -371,7 +381,7 @@ if tb >= 0:
     goal = OP[tgt][-1][:3, 3]; start = OP[tgt][0][:3, 3]
     endp = Dd.xpos[tb].copy()
     rep.update(object_goal_moved_mm=float(np.linalg.norm(goal - start) * 1000),
-               object_sim_moved_mm=float(np.linalg.norm(endp - start) * 1000),
+               object_sim_moved_mm=float(np.linalg.norm(endp - p_start) * 1000), settle_mm=float(np.linalg.norm(p_start - p_recon) * 1000),
                object_end_error_mm=float(np.linalg.norm(endp - goal) * 1000))
 json.dump(rep, open(D / f"sim{VARIANT}.json", "w"), indent=1)
 out = dict(name=n, task=rep["task"], type=ttype, agent="mano", max_tau=float(tau.max()), max_track_err_rad=float(max(terr)),

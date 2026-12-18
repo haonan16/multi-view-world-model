@@ -74,6 +74,8 @@ holding the panel edge -- does not open the microwave yet (rh20t_25).
 Press / touch (`APPROACH=1 PRESS_OFF=d`): fingers closed into one tip, approach and leave the contact from 8 cm straight
 above; disturbance is measured from the settled object (objects that start floating settle first, `settle_mm`).
 Result (videos checked by eye): robot 9 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
-6 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 2 / 20 (human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200).
+6 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 3 / 20 (human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
+approach from above). Proxy tasks (annotation type stands in for the instruction): rh20t_7 "cover the box" = press on
+top, rh20t_56 "play Jenga" = touch the tower, human_11 "stir the beaker" = touch the beaker.
 Failing: objects not lifted or dropped (robots 1, 2, 12, 20, 21, 55), drawers / doors (not modelled in MJCF), hand
 carries to a destination (fixed finger curl, capsule fingers vs 2-5 cm objects: needs grasp synthesis).
