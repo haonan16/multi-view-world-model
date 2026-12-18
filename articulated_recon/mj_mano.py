@@ -393,6 +393,12 @@ if os.environ.get("APPROACH") == "1" and ttype in ("press", "touch"):
             Po = OP[_tg][0].copy(); eo = np.array(objs[_tg]["ext"]) / 2
             lowc = min(((Po[:3, :3] * eo) @ np.array(s_)) @ pn for s_ in np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).T.reshape(-1, 3))
             Po[:3, 3] -= (Po[:3, 3] @ pn + pdist + lowc - 0.0005) * pn
+            _tb = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "target")
+            if _tb >= 0:                                     # plan on the object's resting pose (tall boxes topple)
+                _Ds = mujoco.MjData(M); _Ds.qpos[_qa] = Q[0]; _Ds.qpos[_qa[:3]] += 0.3 * up; mujoco.mj_forward(M, _Ds)
+                for _ in range(600):
+                    _Ds.ctrl[:] = _Ds.qpos[_qa]; mujoco.mj_step(M, _Ds)
+                Po = np.eye(4); Po[:3, :3] = _Ds.xmat[_tb].reshape(3, 3); Po[:3, 3] = _Ds.xpos[_tb]
             lq = Po[:3, :3].T @ (tip - Po[:3, 3]); lq = np.clip(lq, -0.8 * eo, 0.8 * eo)
             hu = float(np.abs(Po[:3, :3].T @ up) @ eo)
             goal = Po[:3, :3] @ lq + Po[:3, 3]; goal = goal - (goal - Po[:3, 3]) @ up * up + up * (hu + 0.008 + float(os.environ.get("TIP_OFF", 0.0)))

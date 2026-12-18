@@ -43,6 +43,7 @@ def success(n, d):
 
 EXCLUDED = {   # failed the visual check although the numbers pass
     "rh20t_19": "pool ball settles inside the visual-only pool-table box: the hit is not visible",
+    "rh20t_human_12": "the reconstructed phone (tall thin box) topples before the motion; pressing the fallen box is not dialing",
     "rh20t_human_9": "\"pour the water\": the cup is only set down next to the other cup, nothing is poured",
 }
 
