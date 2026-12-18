@@ -89,7 +89,8 @@ def card(n, grp, cherry=False):
     if sm:
         simtxt = (f"max |τ| {sm.get('max_tau', 0):.0f} · tracking ≤ {sm.get('max_track_err_rad', 0):.2f} rad"
                   + (f" · target moved {sm['target_sim_move_mm']:.0f} mm in sim vs {sm['target_recon_move_mm']:.0f} mm in 3D, end error {sm['target_end_err_mm']:.0f} mm"
-                     if "target_end_err_mm" in sm else "")
+                     if sm.get("target_end_err_mm") is not None else "")
+                  + (f" · door / drawer moved {100 * sm['part_progress']:.0f}% of the way to its goal" if "part_progress" in sm else "")
                   + "".join(f" · {k} {v}" for k, v in sm.items() if k in ("variant", "icp_residual_mm", "icp_keyframes_registered", "note")))
     v = lambda k: f'<video src="{vids[k]}" autoplay loop muted playsinline controls></video>' if k in vids else '<div class="na">not available</div>'
     ann = f"agent: target <b>{html.escape(a.get('target', '?'))}</b> · {a.get('type', '?')}" + (f" → <b>{html.escape(a['dest'])}</b>" if a.get("dest") else "")
