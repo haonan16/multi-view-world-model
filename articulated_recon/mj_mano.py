@@ -517,6 +517,7 @@ if WIPE:
     GP = np.zeros(len(WP))
     NS = int(SEC * FPS * (len(WP) - 1)) + 1
     Qd = fft_resample(WP, NS); gc = np.zeros(NS); _hk = []; PLAN = True
+    WIPE_NWP = len(WP)
 elif ARTP is not None:
     # drawer / door: fingertip on the handle (from above), grip, move the handle along the joint path from the start to
     # the goal state, release, retreat
@@ -644,7 +645,7 @@ FGROUPS = [(1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12), (13, 14, 15)]   # inde
 FB = {j: mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{j}") for j in range(1, 16)}
 lvl = np.zeros(5); touched = np.zeros(5, bool)
 kd_pour = next((k for k, o in enumerate(objs) if o["name"] == "dest"), None) if "pour" in str(z["task"]).lower() else None
-pour_tilt = [0.0]
+pour_tilt = [0.0]; cloth_off = [0.0]
 p_start = Dd.xpos[tb].copy() if tb >= 0 else None     # disturbance is measured from the settled object
 SLIPCTL = os.environ.get("SLIPCTL") == "1"
 _j0 = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "j0"); grip_ref = None; paused = 0; npause = 0
@@ -670,6 +671,16 @@ while s < NS:
         for g, js in enumerate(FGROUPS):
             for j in js:
                 ctrl_s[6 + 3 * (j - 1):6 + 3 * j] += lvl[g] * FLEX[3 * (j - 1):3 * j]
+    if WIPE and os.environ.get("WIPE_FORCE"):
+        # force-limited wipe: from the press through the strokes the wrist translation is compliant (soft kp) with its
+        # target below the cloth, so the palm presses with a bounded force while following the stroke
+        wp_ = s / max(NS - 1, 1) * (WIPE_NWP - 1); kps = float(os.environ["WIPE_FORCE"])
+        soft = 2.8 <= wp_ <= 6.2
+        for ai in range(3):
+            kk = kps if soft else 3000.0
+            M.actuator_gainprm[ai, 0] = kk; M.actuator_biasprm[ai, 1] = -kk; M.actuator_biasprm[ai, 2] = -kk / 20
+        if soft:
+            ctrl_s[:3] = ctrl_s[:3] - up * 0.02
     Dd.ctrl[:] = ctrl_s; Dd.qfrc_applied[:] = 0; Dd.qfrc_applied[vadr] = tau_s[s]     # inverse-dynamics feedforward
     for _ in range(sub):
         mujoco.mj_step(M, Dd)
@@ -682,6 +693,8 @@ while s < NS:
             bb = [(M.geom_bodyid[c.geom1], M.geom_bodyid[c.geom2]) for c in Dd.contact[:Dd.ncon]]
             csteps += any((a == tb and b in hand_b) or (b == tb and a in hand_b) for a, b in bb)
         hpos.append(float((Dd.xpos[tb] - p_start) @ up))
+        if FLEXC:                                     # cloth off the table: its LOWEST vertex height above the table
+            fv_ = Dd.flexvert_xpos.reshape(-1, 3); cloth_off[0] = max(cloth_off[0], float(np.min(fv_ @ up + pdist)))
         if kd_pour is not None:
             Rt_ = Dd.xmat[tb].reshape(3, 3); tilt_ = np.degrees(np.arccos(np.clip(np.max(np.abs(Rt_.T @ up)), -1, 1)))
             dv_ = Dd.xpos[tb] - OP[kd_pour][0][:3, 3]; hor_ = np.linalg.norm(dv_ - (dv_ @ up) * up)
@@ -740,6 +753,8 @@ if kd_pour is not None:
     out["pour_tilt_over_dest_deg"] = pour_tilt[0]
 out["slip_pauses"] = int(npause)
 out["wipe"] = bool(WIPE)
+if FLEXC:
+    out["cloth_off_table_mm"] = cloth_off[0] * 1000
 out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN); out["adaptive_grasp"] = ADAPT
 json.dump(out, open(VD / f"{NN}.json", "w"), indent=1)
 print(json.dumps(rep), flush=True)

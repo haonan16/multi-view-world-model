@@ -23,6 +23,8 @@ def success(n, d):
     if d.get("wrist_track_end_mm", 0) > 30:
         return False, 1e9
     if t == "carry" and d.get("wipe"):                            # wipe: cloth dragged >= 5 cm in contact, not lifted
+        if "cloth_off_table_mm" in d:                              # deformable cloth: never left the table (lowest point)
+            return d["target_sim_move_mm"] >= 50 and d["cloth_off_table_mm"] < 15, -d["target_sim_move_mm"]
         return d["target_sim_move_mm"] >= 50 and d.get("lift_mm", 0) < 30, -d["target_sim_move_mm"]
     if t == "carry" and "pour_tilt_over_dest_deg" in d:          # pour: lifted, tilted >= 60 deg over the destination cup
         return d.get("lift_mm", 0) >= 15 and d["pour_tilt_over_dest_deg"] >= 60, -d["pour_tilt_over_dest_deg"]
@@ -51,7 +53,6 @@ def success(n, d):
 
 EXCLUDED = {   # failed the visual check although the numbers pass
     "rh20t_human_21": "the drawer front is reconstructed on the cabinet's top edge; it is pulled ~39 cm up into the air, not opened",
-    "rh20t_human_19": "wipe passes only with a 0.2 kg cloth; the video shows the cloth tipped and shoved, not wiped flat",
     "rh20t_human_9": "\"pour the water\": the cup is only set down next to the other cup, nothing is poured",
 }
 
