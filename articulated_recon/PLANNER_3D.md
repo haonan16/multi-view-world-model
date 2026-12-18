@@ -81,7 +81,8 @@ narrowest horizontal side.
 Direct approach (`DIRECT=1`): start pose -> pre-grasp, skipping predicted keyframes before the grasp (they swept
 through the object).
 Grasp at the resting object (`GRASP_AT=1`): grasp waypoint re-solved by IK so the TCP is at the settled object centre.
-Result (videos checked by eye): robot 16 / 20 (incl. rh20t_25 microwave door opened via the modelled handle) (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
+Re-annotation: rh20t_21 destination (the silver holder, visible in view 0) added, objects re-segmented and refit.
+Result (videos checked by eye): robot 17 / 20 (incl. rh20t_21 roll placed on its holder) (incl. rh20t_25 microwave door opened via the modelled handle) (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
 55 block moved to the right, 2 block taken out of the gift box (box not a collision object), 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 10 / 20 (human_29 drawer closed (`ARTIC=1` in the hand sim: drawer front on a slide joint with a modelled
 handle, fingertip on the handle, moved along the joint path; opening, human_21, reaches only 24%);
 human_6 touch with the fingertip 3 cm above the top (`TIP_OFF`; stand-in for "sharpen the pencil");

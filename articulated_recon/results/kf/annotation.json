@@ -382,7 +382,13 @@
    180
   ],
   "type": "carry",
-  "view": 0
+  "view": 0,
+  "dest": "silver toilet paper holder",
+  "dest_uv": [
+   230,
+   265
+  ],
+  "dest_view": 0
  },
  "p_rh20t_22": {
   "target": "orange block",
