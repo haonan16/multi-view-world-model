@@ -354,6 +354,8 @@ def run(name):
                     H_ = robot.fk(q, base_t)[robot.hand_link][0]
                     L = ((H_[:3, 3] + H_[:3, 2] * robot.tcp_off - ctr) ** 2).sum() + 0.05 * ((H_[:3, :3] - R0) ** 2).sum()
                     opt.zero_grad(); L.backward(); opt.step()
+                    with torch.no_grad():                          # respect joint limits (the trajectory is clipped later)
+                        q[:] = torch.max(torch.min(q, robot.hi.cpu()), robot.lo.cpu())
                 Qk = Qk.copy(); Qk[kg] = q.detach().numpy()[0]
                 with torch.no_grad():
                     H_ = robot.fk(q, base_t)[robot.hand_link][0]
