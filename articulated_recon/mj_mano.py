@@ -384,7 +384,8 @@ if PLAN:
     for t in range(kg + 1, min(kr, T)):
         WP.append(Q[t]); GP.append(1.0)
     if kr < T:
-        WP += [upq(kr, 0.03), Q[kr], Q[kr], upq(kr, 0.08)]; GP += [1.0, 1.0, 0.0, 0.0]
+        _pu = float(os.environ.get("PLACE_UP", 0.0))            # release this high above the place pose (drop onto it)
+        WP += [upq(kr, 0.03 + _pu), upq(kr, _pu), upq(kr, _pu), upq(kr, 0.08 + _pu)]; GP += [1.0, 1.0, 0.0, 0.0]
         for t in range(kr + 1, T):
             WP.append(Q[t]); GP.append(0.0)
     WP = np.stack(WP); GP = np.array(GP)
