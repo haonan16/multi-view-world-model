@@ -116,6 +116,13 @@ def fft_traj(Q, n_out):
     return up[:n_out]
 
 
+def HANDLE_L(V):
+    """door handle in the part frame (x across from the hinge, y front normal, z up): bar 3 cm in front of the panel,
+    near the free edge, at mid height"""
+    lo, hi = V.min(0), V.max(0)
+    return np.array([lo[0] + 0.85 * (hi[0] - lo[0]), hi[1] + 0.03, 0.5 * (lo[2] + hi[2])])
+
+
 def build_xml(robot, F, name, mdir):
     mdir.mkdir(parents=True, exist_ok=True)
     assets, body_xml = [], {}
@@ -171,7 +178,10 @@ def build_xml(robot, F, name, mdir):
             jt = f'<joint name="part_j" type="hinge" axis="{vec(ax_l)}" range="-3.2 3.2" damping="2" armature="0.05"/>' if hinge_ else \
                  '<joint name="part_j" type="slide" axis="0 1 0" range="-0.4 0.4" damping="5"/>'
             objs += (f'<body name="part" pos="{vec(P0[:3, 3])}" quat="{quat(P0[:3, :3])}">{jt}'
-                     f'<geom type="box" size="{vec(np.maximum(hp_, 0.006))}" pos="{vec(op_)}" rgba="0.3 0.6 1 1" mass="0.3" friction="{FRIC} 0.02 0.001" condim="4" contype="1" conaffinity="3"/></body>')
+                     f'<geom type="box" size="{vec(np.maximum(hp_, 0.006))}" pos="{vec(op_)}" rgba="0.3 0.6 1 1" mass="0.3" friction="{FRIC} 0.02 0.001" condim="4" contype="1" conaffinity="3"/>'
+                     + (f'<geom name="handle" type="box" size="0.008 0.008 0.04" pos="{vec(HANDLE_L(V))}" rgba="0.9 0.9 0.2 1" mass="0.02" friction="{FRIC} 0.02 0.001" condim="4" contype="1" conaffinity="3"/>'
+                        f'<geom type="box" size="0.006 0.015 0.006" pos="{vec(HANDLE_L(V) - np.array([0, 0.015, 0]))}" rgba="0.9 0.9 0.2 1" mass="0.005" contype="0" conaffinity="0"/>'
+                        if os.environ.get("HANDLE") == "1" else "") + '</body>')
             continue
         h = np.maximum(np.ptp(V, 0) / 2, 0.006); off = V.min(0) + h
         c = P0[:3, :3] @ off + P0[:3, 3]
@@ -402,6 +412,16 @@ def run(name):
         with torch.no_grad():
             tc_k = tcp_(torch.as_tensor(Qk[kc][None], dtype=torch.float32))[0].numpy()
         lh = (np.linalg.inv(Pp[kc]) @ np.append(tc_k, 1))[:3]          # handle point in the part frame
+        if os.environ.get("HANDLE") == "1":                            # grasp the modelled handle bar
+            lh = HANDLE_L(np.asarray(prt["mesh"][0], float))
+            P_k = Pp[kc]; gk = torch.as_tensor((P_k @ np.append(lh, 1))[:3], dtype=torch.float32)
+            q = torch.tensor(Qk[kc][None], dtype=torch.float32, requires_grad=True); opt = torch.optim.Adam([q], lr=0.01)
+            for _ in range(600):                                       # contact keyframe: TCP on the handle
+                L = ((tcp_(q)[0] - gk) ** 2).sum()
+                opt.zero_grad(); L.backward(); opt.step()
+                with torch.no_grad():
+                    q[:] = torch.max(torch.min(q, robot.hi.cpu()), robot.lo.cpu())
+            Qk = Qk.copy(); Qk[kc] = q.detach().numpy()[0]
 
         def pose_at(sv):
             P = Pp[0].copy(); ds = sv - sv_[0]

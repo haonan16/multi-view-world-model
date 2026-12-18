@@ -36,6 +36,8 @@ def success(n, d):
         return d["target_end_err_mm"] < 60 and d.get("lift_mm", 0) >= 15, d["target_end_err_mm"]
     if t == "push":
         return d["target_sim_move_mm"] >= 20, -d["target_sim_move_mm"]
+    if t in ("hinge", "slide"):                                    # door / drawer moved by the robot towards its goal
+        return d.get("part_progress", 0) >= 0.6, -d.get("part_progress", 0)
     if t in ("press", "touch"):
         return d["target_sim_move_mm"] < 25, d["target_sim_move_mm"]
     return False, 1e9

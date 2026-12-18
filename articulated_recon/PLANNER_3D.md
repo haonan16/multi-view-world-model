@@ -70,7 +70,8 @@ Task-specific success (all need logged contact): carry to a destination = lifted
 otherwise < 60 mm from the 3D goal; press / touch = < 25 mm disturbance; push = >= 20 mm move.
 Object boxes are extended down to the table (`EXTRUDE=1`: depth sees only the top face, e.g. a 5 mm-tall block).
 Articulated parts (`ARTIC=1`): panel on a hinge (axis = table normal) / slide joint, gripper follows the handle path
-holding the panel edge -- does not open the microwave yet (rh20t_25).
+holding the panel edge -- does not open the microwave; with a modelled handle bar on the panel (`HANDLE=1`, near the
+free edge, 3 cm in front) the gripper grasps it and opens the door to 105% of the goal (rh20t_25).
 Press / touch (`APPROACH=1 PRESS_OFF=d`): fingers closed into one tip, approach and leave the contact from 8 cm straight
 above; disturbance is measured from the settled object (objects that start floating settle first, `settle_mm`).
 Push (`PUSH=1`): direction = predicted TCP motion after contact on the table plane; closed gripper behind the object
@@ -80,7 +81,7 @@ narrowest horizontal side.
 Direct approach (`DIRECT=1`): start pose -> pre-grasp, skipping predicted keyframes before the grasp (they swept
 through the object).
 Grasp at the resting object (`GRASP_AT=1`): grasp waypoint re-solved by IK so the TCP is at the settled object centre.
-Result (videos checked by eye): robot 15 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
+Result (videos checked by eye): robot 16 / 20 (incl. rh20t_25 microwave door opened via the modelled handle) (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
 55 block moved to the right, 2 block taken out of the gift box (box not a collision object), 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 9 / 20 (human_6 touch with the fingertip 3 cm above the top (`TIP_OFF`; stand-in for "sharpen the pencil");
 fingertip placement uses the object's resting pose (settled copy of the scene; tall boxes topple);
 note: `PRESS_OFF` had no effect when `TIPFIX=1` (fixed: `TIP_OFF`); human_16 toilet paper roll carried onto its holder (`CONDIM6=1`: torsional / rolling friction on
