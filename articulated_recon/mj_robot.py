@@ -374,7 +374,19 @@ def run(name):
                     H_ = robot.fk(q, base_t)[robot.hand_link][0]
                     print("grasp-at residual mm", float(((H_[:3, 3] + H_[:3, 2] * robot.tcp_off - ctr).norm()) * 1000),
                           "obj settled h mm", float((ctr.numpy() @ nrm_ + float(F["plane"][1])) * 1000), flush=True)
-        W = [g(Qk[t], fo) for t in ((0,) if os.environ.get("DIRECT") == "1" else range(kg))]   # DIRECT: start -> pre-grasp
+        if os.environ.get("ROBOT_MIN"):                            # the gripper cannot be in the table (fitted start)
+            rm_ = float(os.environ["ROBOT_MIN"])
+            for t in range(T):
+                if t == kg:
+                    continue
+                with torch.no_grad():
+                    Hq = robot.fk(torch.as_tensor(Qk[t][None], dtype=torch.float32), base_t)[robot.hand_link][0].numpy()
+                h_ = float((Hq[:3, 3] + Hq[:3, 2] * robot.tcp_off) @ nrm_ + float(F["plane"][1]))
+                if h_ < rm_:
+                    Qk = Qk.copy(); Qk[t] = above(Qk[t], rm_ - h_)
+        W = [g(Qk[t], fo) for t in ((0,) if os.environ.get("DIRECT") == "1" else range(kg))]
+        if os.environ.get("DIRECT") == "1" and os.environ.get("ROBOT_MIN"):
+            W.append(g(above(Qk[0], 0.12), fo))                     # lift straight up first   # DIRECT: start -> pre-grasp
         W += [g(above(Qk[kg], 0.10), fo), g(Qk[kg], fo), g(Qk[kg], 0.0), g(Qk[kg], 0.0), g(above(Qk[kg], 0.10), 0.0)]
         W += [g(Qk[t], 0.0) for t in range(kg + 1, min(kr, T))]
         if kr < T:
@@ -501,7 +513,10 @@ def run(name):
             lift = max(lift, float(dd.xpos[tid] @ nrm - h0))
         errs.append(np.abs(Q[i] - dd.qpos[qa]).max())
         if os.environ.get("MJDBG") and i % 10 == 0:
-            print(i, "err", np.round(errs[-1], 3), "tau", np.round(taus[-1], 1), "target", np.round(dd.xpos[tid], 3) if tid >= 0 else None, "ncon", dd.ncon, flush=True)
+            hb_ = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, robot.hand_link)
+            tcp_s = dd.xpos[hb_] + dd.xmat[hb_].reshape(3, 3)[:, 2] * robot.tcp_off
+            print(i, "err", np.round(errs[-1], 3), "target", np.round(dd.xpos[tid], 3) if tid >= 0 else None, "tcp", np.round(tcp_s, 3),
+                  "tcp-target mm", round(float(np.linalg.norm(tcp_s - dd.xpos[tid])) * 1000) if tid >= 0 else None, "ncon", dd.ncon, flush=True)
         frames.append(i)
         if i % 2 == 0 or i == n_ctrl - 1:
             frames[-1] = (i, dd.qpos.copy())

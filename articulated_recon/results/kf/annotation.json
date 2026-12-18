@@ -289,10 +289,10 @@
   "note": "press the buttons: first (green) button"
  },
  "p_rh20t_1": {
-  "target": "orange block",
+  "target": "small yellow block",
   "uv": [
-   340,
-   122
+   112,
+   82
   ],
   "type": "carry",
   "view": 0
