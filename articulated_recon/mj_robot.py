@@ -349,6 +349,9 @@ def run(name):
                 qr = torch.as_tensor(Qk[kg][None], dtype=torch.float32)
                 with torch.no_grad():
                     R0 = robot.fk(qr, base_t)[robot.hand_link][0, :3, :3].clone()
+                if os.environ.get("GRASP_DOWN") == "1":           # top-down grasp: gripper axis along -table normal
+                    z_ = R0[:, 2].numpy(); Ra_ = Rot.align_vectors([-nrm_], [z_])[0].as_matrix()
+                    R0 = torch.as_tensor(Ra_ @ R0.numpy(), dtype=torch.float32)
                 q = qr.clone().requires_grad_(True); opt = torch.optim.Adam([q], lr=0.01)
                 for _ in range(600):
                     H_ = robot.fk(q, base_t)[robot.hand_link][0]
