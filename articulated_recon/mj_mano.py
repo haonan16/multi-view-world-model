@@ -229,8 +229,18 @@ xml = f"""<mujoco model="mano_{n}">
   <camera name="view0" pos="{C0[0, 3]:.5f} {C0[1, 3]:.5f} {C0[2, 3]:.5f}" quat="{fq(Rc)}" fovy="{fovy:.3f}"/>
   <geom name="table" type="box" size="0.8 0.8 0.01" pos="{tc[0] - 0.01 * pn[0]:.5f} {tc[1] - 0.01 * pn[1]:.5f} {tc[2] - 0.01 * pn[2]:.5f}" quat="{fq(Rt)}" rgba="0.45 0.45 0.5 1" friction="1.0 0.01 0.001" contype="1" conaffinity="3"/>
 """
+ARTP = None
+if os.environ.get("ARTIC") == "1" and str(z["type"]) in ("slide", "hinge"):
+    import pickle as _pk                                     # drawer / door part from the 3D result (one joint)
+    _F = _pk.load(open(ROOT / "results/real_v2" / f"kf_p_{n}_pred_s1.0r24" / "fit_complete.pkl", "rb"))
+    _p = next((o for o in _F["objects"] if o["name"] == "part"), None)
+    if _p is not None:
+        ARTP = dict(V=np.asarray(_p["mesh"][0], float), P=[np.asarray(P_, float) for P_ in _p["poses"]], sv=np.asarray(_p["joint"], float))
 for k, o in enumerate(objs):
     P0 = OP[k][0].copy(); e = np.array(o["ext"]) / 2
+    if ARTP is not None and o["free"]:                       # the cabinet body is fixed; only its drawer / door moves
+        xml += f'  <geom name="target_body" type="box" pos="{P0[0, 3]:.5f} {P0[1, 3]:.5f} {P0[2, 3]:.5f}" quat="{fq(P0[:3, :3])}" size="{e[0]:.4f} {e[1]:.4f} {e[2]:.4f}" rgba="0.85 0.8 0.6 1" contype="1" conaffinity="3"/>\n'
+        continue
     low = min(((P0[:3, :3] * e) @ np.array(s)) @ pn for s in np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).T.reshape(-1, 3))
     h = P0[:3, 3] @ pn + pdist + low                            # lowest corner above the table -> rest on it
     P0[:3, 3] -= (h - 0.0005) * pn
@@ -240,6 +250,17 @@ for k, o in enumerate(objs):
                f'<geom type="box" size="{e[0]:.4f} {e[1]:.4f} {e[2]:.4f}" rgba="{col}" mass="{OMASS}" friction="{FRIC} 0.01 0.001" contype="1" conaffinity="3"/></body>\n'
     else:
         xml += f'  <geom name="{o["name"]}" type="box" pos="{P0[0, 3]:.5f} {P0[1, 3]:.5f} {P0[2, 3]:.5f}" quat="{fq(P0[:3, :3])}" size="{e[0]:.4f} {e[1]:.4f} {e[2]:.4f}" rgba="{col}" contype="1" conaffinity="3"/>\n'
+if ARTP is not None:
+    _V = ARTP["V"]; _lo, _hi = _V.min(0), _V.max(0); _c = 0.5 * (_lo + _hi); _h = np.maximum(0.5 * (_hi - _lo), 0.006)
+    _hinge = np.linalg.norm(ARTP["P"][-1][:3, :3] - ARTP["P"][0][:3, :3]) > 1e-3
+    HANDLE_ART = np.array([_lo[0] + 0.85 * (_hi[0] - _lo[0]) if _hinge else _c[0], _hi[1] + 0.03, _c[2]])
+    _P0 = ARTP["P"][0]
+    _jt = (f'<joint name="part_j" type="hinge" axis="{" ".join(f"{x:.5f}" for x in _P0[:3, :3].T @ up)}" range="-3.2 3.2" damping="2"/>' if _hinge
+           else '<joint name="part_j" type="slide" axis="0 1 0" range="-0.4 0.4" damping="5"/>')
+    xml += (f'  <body name="part" pos="{_P0[0, 3]:.5f} {_P0[1, 3]:.5f} {_P0[2, 3]:.5f}" quat="{fq(_P0[:3, :3])}">{_jt}'
+            f'<geom type="box" size="{_h[0]:.4f} {_h[1]:.4f} {_h[2]:.4f}" pos="{_c[0]:.4f} {_c[1]:.4f} {_c[2]:.4f}" rgba="0.3 0.6 1 1" mass="0.3" friction="{FRIC} 0.01 0.001" contype="1" conaffinity="3"/>'
+            f'<geom name="handle" type="box" size="0.04 0.008 0.008" pos="{HANDLE_ART[0]:.4f} {HANDLE_ART[1]:.4f} {HANDLE_ART[2]:.4f}" rgba="0.9 0.9 0.2 1" mass="0.02" friction="{FRIC} 0.01 0.001" contype="1" conaffinity="3"/></body>\n')
+    ARTP["hinge"] = _hinge
 xml += ' <body name="hand_root" gravcomp="1">\n'
 for a, ax in zip("xyz", ("1 0 0", "0 1 0", "0 0 1")):
     xml += f'  <joint name="w_t{a}" type="slide" axis="{ax}" range="-3 3" damping="5"/>\n'
@@ -251,7 +272,7 @@ jn = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i
 for j in jn:
     kp = 3000 if j.startswith("w_t") else (300 if j.startswith("w_r") else float(os.environ.get("FINGER_KP", 20)))
     xml += f'  <position joint="{j}" kp="{kp}" kv="{kp / 20:.2f}" ctrlrange="-30 30" forcerange="-500 500"/>\n'
-xml += " </actuator>\n</mujoco>\n"
+xml += " </actuator>\n" + (' <contact><exclude body1="part" body2="world"/></contact>\n' if ARTP is not None else "") + "</mujoco>\n"
 (D / "hand.xml").write_text(xml)
 M = mujoco.MjModel.from_xml_string(xml); Dd = mujoco.MjData(M)
 
@@ -425,7 +446,36 @@ if os.environ.get("APPROACH") == "1" and ttype in ("press", "touch"):
             Q[kc_][:3] = Q[kc_][:3] + (goal - tip)
     Q = np.concatenate([np.stack([Q[0], _u(Q[0], 0.12)]) if os.environ.get("DIRECT") == "1" else Q[:kc_], [_u(Q[kc_], 0.08), Q[kc_], Q[kc_], _u(Q[kc_], 0.08)], Q[kc_ + 1:kc_ + 1] if os.environ.get("DIRECT") == "1" else Q[kc_ + 1:]])
 PLAN = os.environ.get("PLAN") == "1" and ttype == "carry" and held.any()
-if PLAN:
+if ARTP is not None:
+    # drawer / door: fingertip on the handle (from above), grip, move the handle along the joint path from the start to
+    # the goal state, release, retreat
+    kc_ = int(json.load(open(ROOT / "results/real_v2" / f"kf_p_{n}_pred_s1.0r24" / "complete.json")).get("contact_k", 1))
+    _jn = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i in range(1, 16) for a in "xyz"]
+    _qa = np.array([M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in _jn])
+    _Dk = mujoco.MjData(M); _Dk.qpos[_qa] = Q[kc_]; mujoco.mj_kinematics(M, _Dk)
+    _b2, _b3 = [mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}") for i in (2, 3)]
+    _tip = _Dk.xpos[_b3] + 0.8 * (_Dk.xpos[_b3] - _Dk.xpos[_b2])
+    sv_ = ARTP["sv"]; P0_ = ARTP["P"][0]
+
+    def handle_w(ds):                                         # handle position after moving the joint by ds (state units)
+        if ARTP["hinge"]:
+            nrm = P0_[:3, :3] @ (P0_[:3, :3].T @ up); sg = np.sign(P0_[:3, 2] @ up) or 1.0
+            R_ = Rot.from_rotvec(nrm * sg * ds * np.pi / 2).as_matrix()
+            return R_ @ (P0_[:3, :3] @ HANDLE_ART) + P0_[:3, 3]
+        return P0_[:3, :3] @ HANDLE_ART + P0_[:3, 3] + P0_[:3, 1] * 0.25 * ds
+    qh = Q[kc_].copy(); qh[:3] = qh[:3] + (handle_w(0.0) - _tip)
+    def _u(q, dz):
+        q = q.copy(); q[:3] = q[:3] + dz * up; return q
+    WP = [Q[0], _u(Q[0], 0.12), _u(qh, 0.08), qh, qh]; GP = [0, 0, 0, 1, 1]
+    for f_ in np.linspace(0.25, 1.0, 4):
+        qm = qh.copy(); qm[:3] = qm[:3] + handle_w(f_ * (sv_[-1] - sv_[0])) - handle_w(0.0); WP.append(qm); GP.append(1)
+    WP += [WP[-1], _u(WP[-1], 0.08)]; GP += [0, 0]
+    WP = np.stack(WP); GP = np.array(GP, float)
+    NS = int(SEC * FPS * (len(WP) - 1)) + 1
+    Qd = fft_resample(WP, NS)
+    gc = np.interp(np.linspace(0, len(WP) - 1, NS), np.arange(len(WP)), GP)
+    _hk = []; PLAN = True
+elif PLAN:
     # S4D-style grasp primitive (as for the robots): pre-grasp 8 cm above the reconstructed grasp with the hand open,
     # descend, close and dwell, lift, held subgoals, set down on the release keyframe, open, retreat
     kg = int(np.argmax(held)); kr = kg + int(np.argmax(~held[kg:])) if (~held[kg:]).any() else T
@@ -492,6 +542,8 @@ R_ = mujoco.Renderer(M, H, W)
 sub = int(round(dt / M.opt.timestep)); frames = []
 tgt = next((k for k, o in enumerate(objs) if o["free"]), None)
 tb = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "target") if tgt is not None else -1
+if ARTP is not None:                                          # contact / progress on the moving part
+    tb = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "part"); tgt = None
 pred = z["rgb0"]; terr = []; csteps = 0; hpos = []
 hand_b = set(range(mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "hand_root"), M.nbody))
 p_recon = Dd.xpos[tb].copy() if tb >= 0 else None
@@ -541,7 +593,7 @@ track = float(np.abs(Dd.qpos[qadr[:3]] - Qd[-1][:3]).max() * 1000)
 rep = dict(name=n, task=str(z["task"]), type=ttype, icp_residual_mm=np.round(res, 1).tolist(), observed_keyframes=obs_t,
            max_inverse_force_wrist_N=float(tau[:, :3].max()), max_inverse_torque_wrist_Nm=float(tau[:, 3:6].max()),
            max_inverse_torque_finger_Nm=float(tau[:, 6:].max()), wrist_tracking_end_mm=track)
-if tb >= 0:
+if tb >= 0 and tgt is not None:
     goal = OP[tgt][-1][:3, 3]; start = OP[tgt][0][:3, 3]
     endp = Dd.xpos[tb].copy()
     rep.update(object_goal_moved_mm=float(np.linalg.norm(goal - start) * 1000),
@@ -562,6 +614,10 @@ if kd_ is not None and tb >= 0:                       # carry to a destination: 
     out["dest_gap_start_mm"] = float(max(0.0, np.linalg.norm(dh0) - rt_ - rd_) * 1000)
 if "GS_INFO" in globals():
     out.update(GS_INFO)
+if ARTP is not None:
+    _pj = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, "part_j"); _goal = (ARTP["sv"][-1] - ARTP["sv"][0]) * (np.pi / 2 if ARTP["hinge"] else 0.25)
+    _end = float(Dd.qpos[M.jnt_qposadr[_pj]])
+    out.update(part_joint_goal=float(_goal), part_joint_end=_end, part_progress=float(_end / _goal) if abs(_goal) > 1e-6 else 0.0)
 out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN); out["adaptive_grasp"] = ADAPT
 json.dump(out, open(VD / f"{NN}.json", "w"), indent=1)
 print(json.dumps(rep), flush=True)

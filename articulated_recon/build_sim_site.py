@@ -16,6 +16,8 @@ MJ = ROOT / "results/mujoco"
 def success(n, d):
     """task really done in physics: needs logged contact (and lift for carries); runs without contact logging never pass"""
     t = json.load(open(ROOT / "results/real_v2" / f"kf_p_{n}_pred_s1.0r24" / "complete.json"))["type"]
+    if t in ("hinge", "slide") and "part_progress" in d:          # door / drawer moved by the agent towards its goal
+        return d.get("contact_steps", 0) > 0 and d["part_progress"] >= 0.6, -d["part_progress"]
     if d.get("target_end_err_mm") is None or "contact_steps" not in d or d["contact_steps"] <= 0:
         return False, 1e9
     if d.get("wrist_track_end_mm", 0) > 30:
