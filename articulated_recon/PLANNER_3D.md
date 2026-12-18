@@ -65,8 +65,8 @@ retreat) -> FFT band-limited 30 Hz trajectory -> `mj_inverse` feedforward + impl
 Success needs logged contact: carry = lift >= 15 mm and set down on / against the destination (gap < 2 cm) or < 60 mm
 from the 3D goal; press / touch = contact and < 25 mm disturbance; push = contact and >= 20 mm move.
 Variants (`mjvar_local.sh`, `logs/mj*_tasks.txt`), page: `build_sim_site.py` -> `site_sim/` (passing scenes only).
-Task-specific success (all need logged contact): carry to a destination = lifted >= 15 mm and set down on / against it
-(gap < 2 cm); "pick up" = still >= 15 mm off the table at the end; "take ... out / off" = lifted and moved >= 50 mm;
+Task-specific success (all need logged contact): carry to a destination = lifted >= 15 mm, set down on / against it
+(gap < 2 cm) and moved >= half the planned distance; "pick up" = still >= 15 mm off the table at the end; "take ... out / off" = lifted and moved >= 50 mm;
 otherwise < 60 mm from the 3D goal; press / touch = < 25 mm disturbance; push = >= 20 mm move.
 Object boxes are extended down to the table (`EXTRUDE=1`: depth sees only the top face, e.g. a 5 mm-tall block).
 Articulated parts (`ARTIC=1`): panel on a hinge (axis = table normal) / slide joint, gripper follows the handle path
@@ -75,7 +75,8 @@ Press / touch (`APPROACH=1 PRESS_OFF=d`): fingers closed into one tip, approach 
 above; disturbance is measured from the settled object (objects that start floating settle first, `settle_mm`).
 Result (videos checked by eye): robot 9 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
 6 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 3 / 20 (human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
-approach from above). Proxy tasks (annotation type stands in for the instruction): rh20t_7 "cover the box" = press on
+approach from above). Hands: contact-adaptive grasp (`ADAPT=1`: each finger closes until it touches, then
+squeezes) lifts objects but no hand carry to a destination succeeds yet (human_27 handset lifted, left behind). Proxy tasks (annotation type stands in for the instruction): rh20t_7 "cover the box" = press on
 top, rh20t_56 "play Jenga" = touch the tower, human_11 "stir the beaker" = touch the beaker.
 Failing: objects not lifted or dropped (robots 1, 2, 12, 20, 21, 55), drawers / doors (not modelled in MJCF), hand
 carries to a destination (fixed finger curl, capsule fingers vs 2-5 cm objects: needs grasp synthesis).

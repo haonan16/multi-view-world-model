@@ -334,7 +334,9 @@ elif len(_hk):                                                     # grip curve:
     gc = np.clip(np.minimum((_ts - g0_ + 0.25) / 0.25, (g1_ - _ts) / 0.25), 0, 1)
 else:
     gc = np.zeros(NS)
-Qd[:, 6:] += FLEX_SCALE * gc[:, None] * FLEX[None]
+ADAPT = os.environ.get("ADAPT") == "1"
+if not ADAPT:
+    Qd[:, 6:] += FLEX_SCALE * gc[:, None] * FLEX[None]
 qadr = [M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in jn]
 vadr = [M.jnt_dofadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in jn]
 # ---------------------------------------------------------------- 3. inverse dynamics + execution
@@ -356,12 +358,32 @@ hand_b = set(range(mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "hand_root"), 
 p_recon = Dd.xpos[tb].copy() if tb >= 0 else None
 for _ in range(300):                                  # settle the objects with the hand held at its start pose
     Dd.ctrl[:] = Qd[0]; Dd.qfrc_applied[:] = 0; mujoco.mj_step(M, Dd)
+FGROUPS = [(1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12), (13, 14, 15)]   # index, middle, pinky, ring, thumb
+FB = {j: mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{j}") for j in range(1, 16)}
+lvl = np.zeros(5); touched = np.zeros(5, bool)
 p_start = Dd.xpos[tb].copy() if tb >= 0 else None     # disturbance is measured from the settled object
 for s in range(NS):
-    Dd.ctrl[:] = Qd[s]; Dd.qfrc_applied[:] = 0; Dd.qfrc_applied[vadr] = tau_s[s]     # inverse-dynamics feedforward
+    ctrl_s = Qd[s].copy()
+    if ADAPT and tb >= 0:
+        # contact-adaptive grasp: while gripping, each finger keeps closing until it touches the object, then squeezes
+        # a bit further and holds; all fingers open on release
+        if gc[s] > 0.5:
+            pairs = {(M.geom_bodyid[c.geom1], M.geom_bodyid[c.geom2]) for c in Dd.contact[:Dd.ncon]}
+            for g, js in enumerate(FGROUPS):
+                if not touched[g]:
+                    if any((tb, FB[j]) in pairs or (FB[j], tb) in pairs for j in js):
+                        touched[g] = True; lvl[g] += 0.35
+                    else:
+                        lvl[g] = min(lvl[g] + 0.06, 3.0)
+        else:
+            lvl[:] = 0.0; touched[:] = False
+        for g, js in enumerate(FGROUPS):
+            for j in js:
+                ctrl_s[6 + 3 * (j - 1):6 + 3 * j] += lvl[g] * FLEX[3 * (j - 1):3 * j]
+    Dd.ctrl[:] = ctrl_s; Dd.qfrc_applied[:] = 0; Dd.qfrc_applied[vadr] = tau_s[s]     # inverse-dynamics feedforward
     for _ in range(sub):
         mujoco.mj_step(M, Dd)
-    terr.append(np.abs(Dd.qpos[qadr[3:]] - Qd[s][3:]).max())
+    terr.append(np.abs(Dd.qpos[qadr[3:6]] - Qd[s][3:6]).max())
     if tb >= 0:                                       # any hand geom touching the target body during this control step
         bb = [(M.geom_bodyid[c.geom1], M.geom_bodyid[c.geom2]) for c in Dd.contact[:Dd.ncon]]
         csteps += any((a == tb and b in hand_b) or (b == tb and a in hand_b) for a, b in bb)
@@ -389,6 +411,11 @@ out = dict(name=n, task=rep["task"], type=ttype, agent="mano", max_tau=float(tau
            target_sim_move_mm=rep.get("object_sim_moved_mm"), target_end_err_mm=rep.get("object_end_error_mm"),
            wrist_track_end_mm=track, contact_steps=int(csteps), lift_mm=float(max(hpos) * 1000) if hpos else 0.0,
            end_lift_mm=float(hpos[-1] * 1000) if hpos else 0.0)
-out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN)
+kd_ = next((k for k, o in enumerate(objs) if o["name"] == "dest"), None)
+if kd_ is not None and tb >= 0:                       # carry to a destination: horizontal box-to-box gap at the end
+    dv_ = Dd.xpos[tb] - OP[kd_][0][:3, 3]; dh_ = dv_ - (dv_ @ up) * up
+    rt_ = 0.7 * np.linalg.norm(np.sort(np.array(objs[tgt]["ext"]))[1:] / 2); rd_ = 0.7 * np.linalg.norm(np.sort(np.array(objs[kd_]["ext"]))[1:] / 2)
+    out["dest_gap_mm"] = float(max(0.0, np.linalg.norm(dh_) - rt_ - rd_) * 1000)
+out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN); out["adaptive_grasp"] = ADAPT
 json.dump(out, open(VD / f"{NN}.json", "w"), indent=1)
 print(json.dumps(rep), flush=True)
