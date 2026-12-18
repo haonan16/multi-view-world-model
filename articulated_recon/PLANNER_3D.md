@@ -80,7 +80,8 @@ narrowest horizontal side.
 Direct approach (`DIRECT=1`): start pose -> pre-grasp, skipping predicted keyframes before the grasp (they swept
 through the object).
 Result (videos checked by eye): robot 14 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
-55 block moved to the right, 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 6 / 20 (human_27 handset onto the phone; human_10, 14, 8 press (`TIPFIX=1`: MANO index fingertip put on the
+55 block moved to the right, 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 8 / 20 (human_27 handset onto the phone; human_7, 26 touch (`HAND_MIN`: whole hand kept above the table,
+direct approach lifting first, motion ends at the retreat; stand-ins for "play Jenga" / "screw the lid onto the jar"); human_10, 14, 8 press (`TIPFIX=1`: MANO index fingertip put on the
 object's top, direct approach from above; 14 "cover the box" = press on top, 8 = first of three buttons only); human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
 approach from above). Hands: contact-adaptive grasp (`ADAPT=1`: each finger closes until it touches, then
 squeezes) and grasp synthesis (`GSYN=1`: MANO wrist + 45-D fingers optimised so thumb / index / middle pads touch

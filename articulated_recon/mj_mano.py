@@ -359,6 +359,16 @@ def fft_resample(x, n_out):
 
 
 SEC = float(os.environ.get("SEC", 1.0)); FPS = 30
+if os.environ.get("HAND_MIN"):                          # no part of the hand under the table (lowest joint + radius)
+    _jn = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i in range(1, 16) for a in "xyz"]
+    _qa = np.array([M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in _jn])
+    _bd = [mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}") for i in range(16)]
+    _Dk = mujoco.MjData(M)
+    for t_ in range(len(Q)):
+        _Dk.qpos[:] = 0; _Dk.qpos[_qa] = Q[t_]; mujoco.mj_kinematics(M, _Dk)
+        lo_ = min(float(_Dk.xpos[b_] @ up + pdist) for b_ in _bd) - 0.013
+        if lo_ < float(os.environ["HAND_MIN"]):
+            Q[t_][:3] = Q[t_][:3] + (float(os.environ["HAND_MIN"]) - lo_) * up
 if os.environ.get("WRIST_MIN"):                         # a hand cannot be under the table (unobserved keyframes)
     for t_ in range(len(Q)):
         h_ = Q[t_][:3] @ up + pdist
@@ -386,7 +396,7 @@ if os.environ.get("APPROACH") == "1" and ttype in ("press", "touch"):
             hu = float(np.abs(Po[:3, :3].T @ up) @ eo)
             goal = Po[:3, :3] @ lq + Po[:3, 3]; goal = goal - (goal - Po[:3, 3]) @ up * up + up * (hu + 0.008)
             Q[kc_][:3] = Q[kc_][:3] + (goal - tip)
-    Q = np.concatenate([Q[:1] if os.environ.get("DIRECT") == "1" else Q[:kc_], [_u(Q[kc_], 0.08), Q[kc_], Q[kc_], _u(Q[kc_], 0.08)], Q[kc_ + 1:]])
+    Q = np.concatenate([np.stack([Q[0], _u(Q[0], 0.12)]) if os.environ.get("DIRECT") == "1" else Q[:kc_], [_u(Q[kc_], 0.08), Q[kc_], Q[kc_], _u(Q[kc_], 0.08)], Q[kc_ + 1:kc_ + 1] if os.environ.get("DIRECT") == "1" else Q[kc_ + 1:]])
 PLAN = os.environ.get("PLAN") == "1" and ttype == "carry" and held.any()
 if PLAN:
     # S4D-style grasp primitive (as for the robots): pre-grasp 8 cm above the reconstructed grasp with the hand open,
