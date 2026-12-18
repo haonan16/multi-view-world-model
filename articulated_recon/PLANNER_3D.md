@@ -55,3 +55,15 @@ generated views. 20 robot + 20 human picks (`results_kf/annotation.json`, keys `
   the arm in the image); hands 0.31-0.60 -> 0.13-0.54 (a small hand moved 5-15 cm to really reach the object leaves
   the predicted silhouette: the prediction is an initialisation).
 - Dropped after review: see `dropped_after_review` in `deck5/selection.json`; spares rh20t_human_56 / 53.
+
+## MuJoCo execution (S4D-style learning-free inverse dynamics)
+`mj_robot.py` (robots) / `mj_mano_prep.py` + `mj_mano.py` (MANO hands, weights from the user's licensed
+`mano_v1_2.zip`, converted with the MANO branch's `prepare_models.py` to `mano_assets/`):
+per-keyframe ICP of the gripper geometry / MANO surface to the reconstructed point cloud -> IK -> URDF / MANO skeleton
+retargeted to MJCF -> keyframes (+ grasp primitive for carries: pre-grasp above, descend, close, lift, place, open,
+retreat) -> FFT band-limited 30 Hz trajectory -> `mj_inverse` feedforward + implicit PD, objects moved by contact only.
+Success needs logged contact: carry = lift >= 15 mm and set down on / against the destination (gap < 2 cm) or < 60 mm
+from the 3D goal; press / touch = contact and < 25 mm disturbance; push = contact and >= 20 mm move.
+Variants (`mjvar_local.sh`, `logs/mj*_tasks.txt`), page: `build_sim_site.py` -> `site_sim/` (passing scenes only).
+Result: robot 5 / 20 (3 carries, push, touch), hands 1 / 20 (press); the rest slip, miss contact or are drawers/doors
+(not modelled in MJCF).

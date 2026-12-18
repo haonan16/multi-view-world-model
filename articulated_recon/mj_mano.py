@@ -1,0 +1,322 @@
+"""MANO hand -> MuJoCo (roboprog env: torch + mujoco 3.5).   python mj_mano.py <name>   (after mj_mano_prep.py)
+
+S4D-style learning-free inverse dynamics for the human hand:
+ 1. registration: per keyframe, MANO (global rotation, wrist translation, 12 finger PCA coefficients, one shared
+    shape) registered to the reconstructed hand points by ICP (closest-point chamfer, trimmed), multi-start over
+    24 rotations; keyframes without hand points take the crude-hand wrist path with the mean MANO-from-crude offset.
+    Task completion: the completion's wrist correction (completed crude frame x fitted crude frame^-1) is applied
+    to the MANO wrist; fingers flex while the object is held.
+ 2. retarget: MJCF hand built from the fitted MANO skeleton (16 bodies, 3 hinges per joint, capsules), wrist = 3
+    slides + 3 hinges; keyframe joint trajectory -> FFT band-limited resampling (mirror-extended) to 30 Hz.
+ 3. inverse dynamics: mj_inverse along the trajectory (generalised forces); then executed with position actuators
+    under physics (gravity along -table normal, object free, static objects fixed); report object end error.
+Writes results/mujoco/<name>/{mano_fit.npz, hand.xml, sim.json, <name>.mp4}"""
+import json, os, sys
+os.environ.setdefault("MUJOCO_GL", "egl")
+from pathlib import Path
+import numpy as np, torch, mujoco, imageio.v3 as iio
+from scipy.spatial.transform import Rotation as Rot
+
+ROOT = Path(os.path.dirname(os.path.abspath(__file__)))
+MANO = Path("/n/lab_storage/ydu_lab/Lab/akiruga/mano_assets/MANO_RIGHT.npz")
+n = sys.argv[1]; D = ROOT / "results/mujoco" / n
+z = np.load(D / "prep.npz", allow_pickle=False)
+T = len(z["cnt"])
+m = np.load(MANO)
+vt = torch.tensor(m["v_template"], dtype=torch.float32); sd = torch.tensor(m["shapedirs"], dtype=torch.float32)
+pd_ = torch.tensor(m["posedirs"], dtype=torch.float32); Jr = torch.tensor(m["J_regressor"], dtype=torch.float32)
+Wt = torch.tensor(m["weights"], dtype=torch.float32); par = m["kintree_table"][0].astype(int); par[0] = -1
+comps = torch.tensor(m["hands_components"][:12], dtype=torch.float32); hmean = torch.tensor(m["hands_mean"], dtype=torch.float32)
+faces = m["f"].astype(int)
+TIPS = {3: 317, 6: 445, 9: 673, 12: 556, 15: 745}            # index, middle, pinky, ring, thumb tips (MANO vertex ids)
+
+
+def rodr(a):                                                   # [...,3] axis-angle -> [...,3,3]
+    th = a.norm(dim=-1, keepdim=True).clamp_min(1e-8); k = a / th
+    K = torch.zeros(a.shape[:-1] + (3, 3)); K[..., 0, 1], K[..., 0, 2], K[..., 1, 0] = -k[..., 2], k[..., 1], k[..., 2]
+    K[..., 1, 2], K[..., 2, 0], K[..., 2, 1] = -k[..., 0], -k[..., 1], k[..., 0]
+    th = th[..., None]
+    return torch.eye(3) + torch.sin(th) * K + (1 - torch.cos(th)) * K @ K
+
+
+def mano(go, tr, pca, betas, extra=None):
+    """go [B,3] axis-angle, tr [B,3], pca [B,12], betas [10] -> verts [B,778,3], joints [B,16,3] (world)"""
+    B = len(go)
+    vs = vt + sd @ betas                                       # [778,3]
+    J = Jr @ vs                                                # [16,3]
+    hp = hmean + pca @ comps                                   # [B,45]
+    if extra is not None:
+        hp = hp + extra
+    Rl = rodr(torch.cat([torch.zeros(B, 3), hp], 1).view(B, 16, 3))      # local rotations (root = identity here)
+    vp = vs + ((Rl[:, 1:] - torch.eye(3)).reshape(B, -1) @ pd_.reshape(-1, 135).T).view(B, 778, 3)
+    G = [None] * 16
+    for i in range(16):
+        A = torch.eye(4).repeat(B, 1, 1); A[:, :3, :3] = Rl[:, i]
+        A[:, :3, 3] = J[i] - (J[par[i]] if i else 0)
+        G[i] = A if i == 0 else G[par[i]] @ A
+    G = torch.stack(G, 1)                                      # [B,16,4,4]
+    Jw = G[:, :, :3, 3]
+    Gs = G.clone(); Gs[:, :, :3, 3] = Gs[:, :, :3, 3] - (G[:, :, :3, :3] @ J[None, :, :, None])[..., 0]
+    Tv = torch.einsum("vj,bjxy->bvxy", Wt, Gs)
+    v = (Tv[:, :, :3, :3] @ vp[..., None])[..., 0] + Tv[:, :, :3, 3]
+    Rg = rodr(go)
+    v = (v - J[0]) @ Rg.transpose(1, 2) + tr[:, None]; Jw = (Jw - J[0]) @ Rg.transpose(1, 2) + tr[:, None]
+    return v, Jw, J, hp
+
+
+# ---------------------------------------------------------------- 1. registration (ICP)
+pts = torch.tensor(z["pts"], dtype=torch.float32); cnt = z["cnt"]
+HF, HC = z["hand_fit"], z["hand_comp"]
+obs_t = [t for t in range(T) if cnt[t] >= 100]
+rots = Rot.from_euler("xyz", [[a, b, c] for a in (0, 90, 180, 270) for b in (0, 90, 180, 270) for c in (0, 90)], degrees=True)
+rots = Rot.from_matrix(np.unique(np.round(rots.as_matrix(), 3), axis=0))                     # the 24 cube rotations
+betas = torch.zeros(10, requires_grad=False)
+
+
+def icp_loss(v, P, k):
+    d = torch.cdist(P[:k][None].expand(len(v), -1, -1), v)                 # obs -> model (closest point)
+    a = d.min(2).values; a = torch.clamp(a, max=0.03)                      # trimmed
+    b = d.min(1).values; b = torch.clamp(b, max=0.03)                      # model -> obs (visible side only: small weight)
+    return (a ** 2).mean(1) + 0.1 * (b ** 2).mean(1)
+
+
+CACHE = D / "icp_cache.pt"
+if CACHE.exists():
+    GO, TR, PC, betas, res, obs_t = torch.load(CACHE)
+    oi = torch.tensor(obs_t)
+    with torch.no_grad():
+        v, _, J0, _ = mano(GO[oi], TR[oi], PC[oi], betas)
+else:
+    GO = torch.zeros(T, 3); TR = torch.zeros(T, 3); PC = torch.zeros(T, 12)
+    for t in obs_t:                                                            # multi-start per keyframe
+        k = int(cnt[t]); P = pts[t]; med = P[:k].median(0).values
+        R0 = rots * Rot.from_matrix(HF[t][:3, :3])
+        go = torch.tensor(R0.as_rotvec(), dtype=torch.float32, requires_grad=True)
+        tr = med.repeat(len(go), 1).clone().requires_grad_(True); pc = torch.zeros(len(go), 12, requires_grad=True)
+        opt = torch.optim.Adam([go, tr, pc], lr=0.02)
+        for it in range(150):
+            v, _, _, _ = mano(go, tr, pc, betas)
+            L = icp_loss(v[:, ::3], P, k) + 1e-4 * (pc ** 2).sum(1)
+            opt.zero_grad(); L.sum().backward(); opt.step()
+        i = int(L.argmin()); GO[t], TR[t], PC[t] = go[i].detach(), tr[i].detach(), pc[i].detach()
+    # joint refinement: all observed keyframes, shared shape, temporal smoothness
+    go = GO.clone().requires_grad_(True); tr = TR.clone().requires_grad_(True); pc = PC.clone().requires_grad_(True)
+    bt = torch.zeros(10, requires_grad=True)
+    opt = torch.optim.Adam([go, tr, pc, bt], lr=0.005)
+    oi = torch.tensor(obs_t)
+    for it in range(300):
+        v, _, _, _ = mano(go[oi], tr[oi], pc[oi], bt)
+        L = sum(icp_loss(v[j:j + 1, ::2], pts[t], int(cnt[t])).sum() for j, t in enumerate(obs_t))
+        L = L + 1e-4 * (pc[oi] ** 2).sum() + 1e-3 * (bt ** 2).sum()
+        if len(obs_t) > 1:
+            L = L + 1e-3 * ((pc[oi][1:] - pc[oi][:-1]) ** 2).sum()
+        opt.zero_grad(); L.backward(); opt.step()
+    GO, TR, PC, betas = go.detach(), tr.detach(), pc.detach(), bt.detach()
+    with torch.no_grad():
+        v, _, J0, _ = mano(GO[oi], TR[oi], PC[oi], betas)
+        res = [float(torch.cdist(pts[t][:int(cnt[t])], v[j]).min(1).values.median() * 1000) for j, t in enumerate(obs_t)]
+    torch.save((GO, TR, PC, betas, res, obs_t), CACHE)
+print(n, "ICP median point-to-MANO residual (mm) per observed keyframe:", np.round(res, 1).tolist(), flush=True)
+
+
+def Tm(R, t):
+    A = np.eye(4); A[:3, :3] = R; A[:3, 3] = t; return A
+
+
+Jroot = J0[0].numpy()
+Wfit = [Tm(Rot.from_rotvec(GO[t].numpy()).as_matrix(), TR[t].numpy()) for t in range(T)]
+# keyframes without hand points: crude wrist frame x mean (crude -> MANO) offset
+offs = [np.linalg.inv(HF[t]) @ Wfit[t] for t in obs_t]
+Ro = Rot.from_matrix(np.stack([o[:3, :3] for o in offs])).mean().as_matrix(); to = np.mean([o[:3, 3] for o in offs], 0)
+for t in range(T):
+    if t not in obs_t:
+        Wfit[t] = HF[t] @ Tm(Ro, to)
+        PC[t] = PC[oi].mean(0)
+# task completion: the completion's wrist correction, applied to the MANO wrist
+Wc = [HC[t] @ np.linalg.inv(HF[t]) @ Wfit[t] for t in range(T)]
+# ---- variants (env): VARIANT name, SEC per keyframe interval, FRIC, OMASS (kg), FLEX_SCALE, EARLY (s the hand closes
+# before the grasp keyframe), PRESS_OFF (m: press / touch / push contact stopped short along the table normal)
+VARIANT = os.environ.get("VARIANT", ""); FRIC = float(os.environ.get("FRIC", 1.5)); OMASS = float(os.environ.get("OMASS", 0.08))
+FLEX_SCALE = float(os.environ.get("FLEX_SCALE", 1.0)); EARLY = float(os.environ.get("EARLY", 0.0)); PRESS_OFF = float(os.environ.get("PRESS_OFF", 0.0))
+if PRESS_OFF and str(z["type"]) in ("press", "touch", "push"):
+    _up = z["plane_n"] / np.linalg.norm(z["plane_n"]); _d = HC[:, :3, 3] - HF[:, :3, 3]
+    for t in range(T):
+        if np.linalg.norm(_d[t]) > 1e-6 or True:
+            Wc[t][:3, 3] = Wc[t][:3, 3] + PRESS_OFF * _up
+held = z["obj_held"].any(0) if len(z["obj_held"]) else np.zeros(T, bool)
+ttype = str(z["type"])
+FLEX = np.zeros(45)
+for j in range(15):                                            # finger flexion about local z (non-thumb), thumb about y
+    FLEX[3 * j + (1 if j >= 12 else 2)] = 0.45 if j < 12 else 0.25
+grip = np.array([1.0 if held[t] else 0.0 for t in range(T)])
+if ttype == "carry":                                           # close the hand at the grasp keyframe too
+    gk = np.where(held)[0]
+    if len(gk):
+        grip[gk[0]] = 1.0
+with torch.no_grad():
+    hp = (hmean + PC @ comps).numpy()                       # flexion added after resampling (timed grip curve)
+np.savez(D / "mano_fit.npz", W=np.stack(Wc), W_fit=np.stack(Wfit), pose45=hp, betas=betas.numpy(), residual_mm=np.array(res))
+
+# ---------------------------------------------------------------- 2. MJCF hand from the fitted skeleton
+Jr_ = (J0 - J0[0]).numpy()                                     # rest joints relative to the wrist
+with torch.no_grad():
+    vs = (vt + sd @ betas).numpy() - J0[0].numpy()
+child = {i: [j for j in range(16) if par[j] == i] for i in range(16)}
+up = z["plane_n"] / np.linalg.norm(z["plane_n"])
+
+
+def fq(R):
+    return " ".join(f"{x:.6f}" for x in Rot.from_matrix(R).as_quat(scalar_first=True))
+
+
+def body(i, indent):
+    s = ""
+    pos = Jr_[i] - (Jr_[par[i]] if i else 0)
+    s += f'{indent}<body name="j{i}" pos="{pos[0]:.5f} {pos[1]:.5f} {pos[2]:.5f}" gravcomp="1">\n'
+    if i:
+        for a, ax in zip("xyz", ("1 0 0", "0 1 0", "0 0 1")):
+            s += f'{indent} <joint name="j{i}{a}" type="hinge" axis="{ax}" range="-3.1 3.1" damping="0.05" armature="0.001"/>\n'
+    ends = [Jr_[c] - Jr_[i] for c in child[i]] if i else []
+    if i in TIPS:
+        ends = [vs[TIPS[i]] - Jr_[i]]
+    r = 0.0085 if i < 13 else 0.0095
+    for e in ends:
+        s += f'{indent} <geom type="capsule" fromto="0 0 0 {e[0]:.5f} {e[1]:.5f} {e[2]:.5f}" size="{r}" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="0.01" contype="2" conaffinity="1"/>\n'
+    if i == 0:                                                  # palm: capsules wrist -> finger bases + across bases
+        bases = [1, 4, 10, 7]
+        for b in bases + [13]:
+            e = Jr_[b]
+            s += f'{indent} <geom type="capsule" fromto="0 0 0 {e[0]:.5f} {e[1]:.5f} {e[2]:.5f}" size="0.013" rgba="0.95 0.75 0.65 1" friction="{FRIC} 0.01 0.001" mass="0.05" contype="2" conaffinity="1"/>\n'
+        for a_, b_ in zip(bases[:-1], bases[1:]):
+            e1, e2 = Jr_[a_], Jr_[b_]
+            s += f'{indent} <geom type="capsule" fromto="{e1[0]:.5f} {e1[1]:.5f} {e1[2]:.5f} {e2[0]:.5f} {e2[1]:.5f} {e2[2]:.5f}" size="0.012" rgba="0.95 0.75 0.65 1" mass="0.02" contype="2" conaffinity="1"/>\n'
+    for c in child[i]:
+        s += body(c, indent + " ")
+    return s + f"{indent}</body>\n"
+
+
+objs = json.loads(str(z["obj"])); OP = z["obj_poses"]
+pn, pdist = up, float(z["plane_d"])
+ctr = np.mean([OP[k][0][:3, 3] for k in range(len(objs))], 0) if objs else Wfit[0][:3, 3]
+tc = ctr - (ctr @ pn + pdist) * pn                              # table centre on the plane
+Rt = np.eye(3); Rt[:, 2] = pn; Rt[:, 0] = np.cross([0, 1, 0], pn) if abs(pn[1]) < 0.9 else np.cross([1, 0, 0], pn)
+Rt[:, 0] /= np.linalg.norm(Rt[:, 0]); Rt[:, 1] = np.cross(Rt[:, 2], Rt[:, 0])
+H, W = int(z["H"]), int(z["W"]); K0, C0 = z["K0"], z["c2w0"]
+fovy = np.degrees(2 * np.arctan(H / 2 / K0[1, 1]))
+Rc = C0[:3, :3] @ np.diag([1, -1, -1])
+xml = f"""<mujoco model="mano_{n}">
+ <option timestep="0.002" integrator="implicitfast" gravity="{-9.81 * pn[0]:.4f} {-9.81 * pn[1]:.4f} {-9.81 * pn[2]:.4f}" cone="elliptic" impratio="10"/>
+ <visual><global offwidth="{W}" offheight="{H}"/><quality shadowsize="2048"/></visual>
+ <worldbody>
+  <light pos="{C0[0, 3]:.3f} {C0[1, 3]:.3f} {C0[2, 3]:.3f}" dir="{-pn[0]:.3f} {-pn[1]:.3f} {-pn[2]:.3f}" directional="true"/>
+  <camera name="view0" pos="{C0[0, 3]:.5f} {C0[1, 3]:.5f} {C0[2, 3]:.5f}" quat="{fq(Rc)}" fovy="{fovy:.3f}"/>
+  <geom name="table" type="box" size="0.8 0.8 0.01" pos="{tc[0] - 0.01 * pn[0]:.5f} {tc[1] - 0.01 * pn[1]:.5f} {tc[2] - 0.01 * pn[2]:.5f}" quat="{fq(Rt)}" rgba="0.45 0.45 0.5 1" friction="1.0 0.01 0.001" contype="1" conaffinity="3"/>
+"""
+for k, o in enumerate(objs):
+    P0 = OP[k][0].copy(); e = np.array(o["ext"]) / 2
+    low = min(((P0[:3, :3] * e) @ np.array(s)) @ pn for s in np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).T.reshape(-1, 3))
+    h = P0[:3, 3] @ pn + pdist + low                            # lowest corner above the table -> rest on it
+    P0[:3, 3] -= (h - 0.0005) * pn
+    col = "0.95 0.55 0.15 1" if o["free"] else "0.85 0.8 0.6 1"
+    if o["free"]:
+        xml += f'  <body name="{o["name"]}" pos="{P0[0, 3]:.5f} {P0[1, 3]:.5f} {P0[2, 3]:.5f}" quat="{fq(P0[:3, :3])}"><freejoint/>' \
+               f'<geom type="box" size="{e[0]:.4f} {e[1]:.4f} {e[2]:.4f}" rgba="{col}" mass="{OMASS}" friction="{FRIC} 0.01 0.001" contype="1" conaffinity="3"/></body>\n'
+    else:
+        xml += f'  <geom name="{o["name"]}" type="box" pos="{P0[0, 3]:.5f} {P0[1, 3]:.5f} {P0[2, 3]:.5f}" quat="{fq(P0[:3, :3])}" size="{e[0]:.4f} {e[1]:.4f} {e[2]:.4f}" rgba="{col}" contype="1" conaffinity="3"/>\n'
+xml += ' <body name="hand_root" gravcomp="1">\n'
+for a, ax in zip("xyz", ("1 0 0", "0 1 0", "0 0 1")):
+    xml += f'  <joint name="w_t{a}" type="slide" axis="{ax}" range="-3 3" damping="5"/>\n'
+for a, ax in zip("xyz", ("1 0 0", "0 1 0", "0 0 1")):
+    xml += f'  <joint name="w_r{a}" type="hinge" axis="{ax}" range="-20 20" damping="0.5"/>\n'
+xml += '  <geom type="sphere" size="0.005" contype="0" conaffinity="0" mass="0.05" rgba="0 0 0 0"/>\n'
+xml += body(0, "  ") + " </body>\n </worldbody>\n <actuator>\n"
+jn = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i in range(1, 16) for a in "xyz"]
+for j in jn:
+    kp = 3000 if j.startswith("w_t") else (300 if j.startswith("w_r") else 20)
+    xml += f'  <position joint="{j}" kp="{kp}" kv="{kp / 20:.2f}" ctrlrange="-30 30" forcerange="-500 500"/>\n'
+xml += " </actuator>\n</mujoco>\n"
+(D / "hand.xml").write_text(xml)
+M = mujoco.MjModel.from_xml_string(xml); Dd = mujoco.MjData(M)
+
+# keyframe joint targets: wrist (slides = translation of the wrist origin, hinges = intrinsic XYZ Euler), fingers (XYZ Euler)
+Q = []
+for t in range(T):
+    eu = Rot.from_matrix(Wc[t][:3, :3]).as_euler("XYZ")
+    fe = [Rot.from_rotvec(hp[t, 3 * j:3 * j + 3]).as_euler("XYZ") for j in range(15)]
+    Q.append(np.concatenate([Wc[t][:3, 3], eu] + fe))
+Q = np.stack(Q); Q[:, 3:6] = np.unwrap(Q[:, 3:6], axis=0)
+
+
+def fft_resample(x, n_out):
+    """band-limited (FFT) resampling of keyframes x [T,D] to n_out samples over the same span; mirror-extended so the
+    sequence is periodic (no wrap-around jump)"""
+    T_ = len(x); xm = np.concatenate([x, x[-2:0:-1]], 0); N = len(xm)
+    Xf = np.fft.rfft(xm, axis=0)
+    n_full = int(round((n_out - 1) * N / (T_ - 1)))
+    y = np.fft.irfft(Xf, n=n_full, axis=0) * n_full / N
+    return y[:n_out]
+
+
+SEC = float(os.environ.get("SEC", 1.0)); FPS = 30; NS = int(SEC * FPS * (T - 1)) + 1
+Qd = fft_resample(Q, NS)
+_ts = np.arange(NS) / FPS / SEC                                  # keyframe time of each sample
+_hk = np.where(grip > 0)[0]
+if len(_hk):                                                     # grip curve: closes EARLY s before the grasp keyframe
+    g0_, g1_ = _hk[0] - EARLY / SEC, _hk[-1] + 1.0
+    gc = np.clip(np.minimum((_ts - g0_ + 0.25) / 0.25, (g1_ - _ts) / 0.25), 0, 1)
+else:
+    gc = np.zeros(NS)
+Qd[:, 6:] += FLEX_SCALE * gc[:, None] * FLEX[None]
+qadr = [M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in jn]
+vadr = [M.jnt_dofadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in jn]
+# ---------------------------------------------------------------- 3. inverse dynamics + execution
+dt = 1 / FPS; Vd = np.gradient(Qd, dt, axis=0); Ad = np.gradient(Vd, dt, axis=0)
+tau = []
+mujoco.mj_resetData(M, Dd)
+M.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_CONTACT)          # rigid-body inverse dynamics (no contact)
+for s in range(NS):
+    Dd.qpos[qadr] = Qd[s]; Dd.qvel[vadr] = Vd[s]; Dd.qacc[:] = 0; Dd.qacc[vadr] = Ad[s]
+    mujoco.mj_inverse(M, Dd); tau.append(Dd.qfrc_inverse[vadr].copy())
+tau_s = np.stack(tau); tau = np.abs(tau_s); M.opt.disableflags &= ~int(mujoco.mjtDisableBit.mjDSBL_CONTACT)
+mujoco.mj_resetData(M, Dd); Dd.qpos[qadr] = Qd[0]; Dd.ctrl[:] = Qd[0]; mujoco.mj_forward(M, Dd)
+R_ = mujoco.Renderer(M, H, W)
+sub = int(round(dt / M.opt.timestep)); frames = []
+tgt = next((k for k, o in enumerate(objs) if o["free"]), None)
+tb = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "target") if tgt is not None else -1
+pred = z["rgb0"]; terr = []; csteps = 0; hpos = []
+hand_b = set(range(mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "hand_root"), M.nbody))
+p_start = Dd.xpos[tb].copy() if tb >= 0 else None
+for s in range(NS):
+    Dd.ctrl[:] = Qd[s]; Dd.qfrc_applied[:] = 0; Dd.qfrc_applied[vadr] = tau_s[s]     # inverse-dynamics feedforward
+    for _ in range(sub):
+        mujoco.mj_step(M, Dd)
+    terr.append(np.abs(Dd.qpos[qadr[3:]] - Qd[s][3:]).max())
+    if tb >= 0:                                       # any hand geom touching the target body during this control step
+        bb = [(M.geom_bodyid[c.geom1], M.geom_bodyid[c.geom2]) for c in Dd.contact[:Dd.ncon]]
+        csteps += any((a == tb and b in hand_b) or (b == tb and a in hand_b) for a, b in bb)
+        hpos.append(float((Dd.xpos[tb] - p_start) @ up))
+    R_.update_scene(Dd, camera="view0"); im = R_.render()
+    kf = s / FPS / SEC; k0 = min(int(kf), T - 2); a = kf - k0
+    p = ((1 - a) * pred[k0].astype(float) + a * pred[k0 + 1].astype(float)).astype(np.uint8)
+    frames.append(np.concatenate([p, (0.5 * p + 0.5 * im).astype(np.uint8), im], 1))
+VD = D.parent / "variants" if VARIANT else D.parent; VD.mkdir(exist_ok=True)
+NN = f"{n}__{VARIANT}" if VARIANT else n
+iio.imwrite(VD / f"{NN}.mp4", np.stack(frames), fps=FPS, codec="libx264", macro_block_size=8)
+track = float(np.abs(Dd.qpos[qadr[:3]] - Qd[-1][:3]).max() * 1000)
+rep = dict(name=n, task=str(z["task"]), type=ttype, icp_residual_mm=np.round(res, 1).tolist(), observed_keyframes=obs_t,
+           max_inverse_force_wrist_N=float(tau[:, :3].max()), max_inverse_torque_wrist_Nm=float(tau[:, 3:6].max()),
+           max_inverse_torque_finger_Nm=float(tau[:, 6:].max()), wrist_tracking_end_mm=track)
+if tb >= 0:
+    goal = OP[tgt][-1][:3, 3]; start = OP[tgt][0][:3, 3]
+    endp = Dd.xpos[tb].copy()
+    rep.update(object_goal_moved_mm=float(np.linalg.norm(goal - start) * 1000),
+               object_sim_moved_mm=float(np.linalg.norm(endp - start) * 1000),
+               object_end_error_mm=float(np.linalg.norm(endp - goal) * 1000))
+json.dump(rep, open(D / f"sim{VARIANT}.json", "w"), indent=1)
+out = dict(name=n, task=rep["task"], type=ttype, agent="mano", max_tau=float(tau.max()), max_track_err_rad=float(max(terr)),
+           icp_residual_mm=float(np.median(res)), target_recon_move_mm=rep.get("object_goal_moved_mm"),
+           target_sim_move_mm=rep.get("object_sim_moved_mm"), target_end_err_mm=rep.get("object_end_error_mm"),
+           wrist_track_end_mm=track, contact_steps=int(csteps), lift_mm=float(max(hpos) * 1000) if hpos else 0.0)
+out["variant"] = VARIANT or "default"
+json.dump(out, open(VD / f"{NN}.json", "w"), indent=1)
+print(json.dumps(rep), flush=True)
