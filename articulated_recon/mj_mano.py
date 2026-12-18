@@ -246,6 +246,39 @@ for t in range(T):
     Q.append(np.concatenate([Wc[t][:3, 3], eu] + fe))
 Q = np.stack(Q); Q[:, 3:6] = np.unwrap(Q[:, 3:6], axis=0)
 
+if os.environ.get("PGRASP") == "1" and ttype == "carry" and held.any():
+    # power-grasp retargeting: at the grasp keyframe the palm is centred just above the object's top with the palm
+    # facing the table (minimal rotation from the fitted wrist), so the curling fingers close around the object; the
+    # held keyframes keep that grasp and follow the fitted / completed wrist path (same translation deltas)
+    _tg = next((k for k, o in enumerate(objs) if o["free"]), None)
+    if _tg is not None:
+        _jn = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i in range(1, 16) for a in "xyz"]
+        _qa = [M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in _jn]
+        _D = mujoco.MjData(M); _b = lambda i: mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}")
+        kg_ = int(np.argmax(held))
+
+        def _pts(fing):
+            _D.qpos[:] = 0; _D.qpos[np.array(_qa)[6:]] = fing; mujoco.mj_kinematics(M, _D)
+            return {i: _D.xpos[_b(i)].copy() for i in range(16)}
+        P0_ = _pts(Q[kg_][6:]); P1_ = _pts(Q[kg_][6:] + 1.8 * FLEX)
+        palm_c = 0.4 * P0_[0] + 0.6 * np.mean([P0_[i] for i in (1, 4, 7, 10)], 0)
+        nrm = np.cross(P0_[4] - P0_[0], P0_[10] - P0_[0]); nrm /= np.linalg.norm(nrm)
+        dflex = np.mean([P1_[i] - P0_[i] for i in (3, 6, 9, 12)], 0)
+        pdir = nrm * (1.0 if dflex @ nrm > 0 else -1.0)                 # palm side (where fingers curl to)
+        Rf = Rot.from_euler("XYZ", Q[kg_][3:6]).as_matrix()
+        Ra = Rot.align_vectors([-up], [Rf @ pdir])[0].as_matrix(); Rw = Ra @ Rf
+        Po = OP[_tg][0].copy(); eo = np.array(objs[_tg]["ext"]) / 2
+        lowc = min(((Po[:3, :3] * eo) @ np.array(s_)) @ pn for s_ in np.array(np.meshgrid([-1, 1], [-1, 1], [-1, 1])).T.reshape(-1, 3))
+        Po[:3, 3] -= (Po[:3, 3] @ pn + pdist + lowc - 0.0005) * pn
+        hu = float(np.abs(Po[:3, :3].T @ up) @ eo)
+        top = Po[:3, 3] + up * (hu + 0.012)
+        wpos = top - Rw @ palm_c
+        kr_ = kg_ + int(np.argmax(~held[kg_:])) if (~held[kg_:]).any() else T
+        eu = Rot.from_matrix(Rw).as_euler("XYZ"); base_ = Q[kg_][:3].copy()
+        for t in range(kg_, min(kr_ + 1, T)):
+            Q[t][:3] = wpos + (Q[t][:3] - base_); Q[t][3:6] = eu
+        Q[:, 3:6] = np.unwrap(Q[:, 3:6], axis=0)
+
 
 def fft_resample(x, n_out):
     """band-limited (FFT) resampling of keyframes x [T,D] to n_out samples over the same span; mirror-extended so the
@@ -257,11 +290,39 @@ def fft_resample(x, n_out):
     return y[:n_out]
 
 
-SEC = float(os.environ.get("SEC", 1.0)); FPS = 30; NS = int(SEC * FPS * (T - 1)) + 1
-Qd = fft_resample(Q, NS)
+SEC = float(os.environ.get("SEC", 1.0)); FPS = 30
+PLAN = os.environ.get("PLAN") == "1" and ttype == "carry" and held.any()
+if PLAN:
+    # S4D-style grasp primitive (as for the robots): pre-grasp 8 cm above the reconstructed grasp with the hand open,
+    # descend, close and dwell, lift, held subgoals, set down on the release keyframe, open, retreat
+    kg = int(np.argmax(held)); kr = kg + int(np.argmax(~held[kg:])) if (~held[kg:]).any() else T
+
+    def upq(t, dz):
+        q = Q[t].copy(); q[:3] = q[:3] + dz * up; return q
+    WP, GP = [], []
+    for t in range(kg):
+        WP.append(Q[t]); GP.append(0.0)
+    WP += [upq(kg, 0.08), Q[kg], Q[kg], Q[kg], upq(kg, 0.08)]; GP += [0.0, 0.0, 1.0, 1.0, 1.0]
+    for t in range(kg + 1, min(kr, T)):
+        WP.append(Q[t]); GP.append(1.0)
+    if kr < T:
+        WP += [upq(kr, 0.03), Q[kr], Q[kr], upq(kr, 0.08)]; GP += [1.0, 1.0, 0.0, 0.0]
+        for t in range(kr + 1, T):
+            WP.append(Q[t]); GP.append(0.0)
+    WP = np.stack(WP); GP = np.array(GP)
+    NS = int(SEC * FPS * (len(WP) - 1)) + 1
+    Qd = fft_resample(WP, NS)
+    gc = np.interp(np.linspace(0, len(WP) - 1, NS), np.arange(len(WP)), GP)
+    _hk = []
+else:
+    NS = int(SEC * FPS * (T - 1)) + 1
+    Qd = fft_resample(Q, NS)
 _ts = np.arange(NS) / FPS / SEC                                  # keyframe time of each sample
-_hk = np.where(grip > 0)[0]
-if len(_hk):                                                     # grip curve: closes EARLY s before the grasp keyframe
+if not PLAN:
+    _hk = np.where(grip > 0)[0]
+if PLAN:
+    pass
+elif len(_hk):                                                     # grip curve: closes EARLY s before the grasp keyframe
     g0_, g1_ = _hk[0] - EARLY / SEC, _hk[-1] + 1.0
     gc = np.clip(np.minimum((_ts - g0_ + 0.25) / 0.25, (g1_ - _ts) / 0.25), 0, 1)
 else:
@@ -296,7 +357,7 @@ for s in range(NS):
         csteps += any((a == tb and b in hand_b) or (b == tb and a in hand_b) for a, b in bb)
         hpos.append(float((Dd.xpos[tb] - p_start) @ up))
     R_.update_scene(Dd, camera="view0"); im = R_.render()
-    kf = s / FPS / SEC; k0 = min(int(kf), T - 2); a = kf - k0
+    kf = s / max(NS - 1, 1) * (T - 1); k0 = min(int(kf), T - 2); a = min(kf - k0, 1.0)
     p = ((1 - a) * pred[k0].astype(float) + a * pred[k0 + 1].astype(float)).astype(np.uint8)
     frames.append(np.concatenate([p, (0.5 * p + 0.5 * im).astype(np.uint8), im], 1))
 VD = D.parent / "variants" if VARIANT else D.parent; VD.mkdir(exist_ok=True)
@@ -317,6 +378,6 @@ out = dict(name=n, task=rep["task"], type=ttype, agent="mano", max_tau=float(tau
            icp_residual_mm=float(np.median(res)), target_recon_move_mm=rep.get("object_goal_moved_mm"),
            target_sim_move_mm=rep.get("object_sim_moved_mm"), target_end_err_mm=rep.get("object_end_error_mm"),
            wrist_track_end_mm=track, contact_steps=int(csteps), lift_mm=float(max(hpos) * 1000) if hpos else 0.0)
-out["variant"] = VARIANT or "default"
+out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN)
 json.dump(out, open(VD / f"{NN}.json", "w"), indent=1)
 print(json.dumps(rep), flush=True)

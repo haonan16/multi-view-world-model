@@ -66,4 +66,6 @@ Success needs logged contact: carry = lift >= 15 mm and set down on / against th
 from the 3D goal; press / touch = contact and < 25 mm disturbance; push = contact and >= 20 mm move.
 Variants (`mjvar_local.sh`, `logs/mj*_tasks.txt`), page: `build_sim_site.py` -> `site_sim/` (passing scenes only).
 Result: robot 5 / 20 (3 carries, push, touch), hands 1 / 20 (press); the rest slip, miss contact or are drawers/doors
-(not modelled in MJCF).
+(not modelled in MJCF). Hands: grasp primitive (`PLAN=1`) and top-down power-grasp retargeting (`PGRASP=1`) lift
+objects but do not hold them (fixed finger curl, capsule fingers vs 2-5 cm objects): needs grasp synthesis
+(finger joints optimised for contact) before hand carries work in physics.
