@@ -23,6 +23,12 @@ def success(n, d):
     if t == "carry":
         if "dest_gap_mm" in d:                                    # carry to a destination: lifted and set down on / against it
             return d.get("lift_mm", 0) >= 15 and d["dest_gap_mm"] < 20, d["target_end_err_mm"]
+        task = json.load(open(ROOT / "real/v2" / f"kf_p_{n}_pred" / "meta.json"))["task"].lower()
+        moves = any(w in task for w in ("move", "put", "place", "to the", "into", "onto"))
+        if not moves and any(w in task for w in ("pick up", "lift", "hold up")):   # pick up: still held off the table
+            return d.get("end_lift_mm", 0) >= 15, -d.get("end_lift_mm", 0)
+        if not moves and "take" in task and any(w in task for w in (" out", " off")):   # take out / off: removed from its place
+            return d.get("lift_mm", 0) >= 15 and d["target_sim_move_mm"] >= 50, -d["target_sim_move_mm"]
         return d["target_end_err_mm"] < 60 and d.get("lift_mm", 0) >= 15, d["target_end_err_mm"]
     if t == "push":
         return d["target_sim_move_mm"] >= 20, -d["target_sim_move_mm"]

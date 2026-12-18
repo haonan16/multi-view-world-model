@@ -232,7 +232,7 @@ xml += '  <geom type="sphere" size="0.005" contype="0" conaffinity="0" mass="0.0
 xml += body(0, "  ") + " </body>\n </worldbody>\n <actuator>\n"
 jn = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i in range(1, 16) for a in "xyz"]
 for j in jn:
-    kp = 3000 if j.startswith("w_t") else (300 if j.startswith("w_r") else 20)
+    kp = 3000 if j.startswith("w_t") else (300 if j.startswith("w_r") else float(os.environ.get("FINGER_KP", 20)))
     xml += f'  <position joint="{j}" kp="{kp}" kv="{kp / 20:.2f}" ctrlrange="-30 30" forcerange="-500 500"/>\n'
 xml += " </actuator>\n</mujoco>\n"
 (D / "hand.xml").write_text(xml)
@@ -377,7 +377,8 @@ json.dump(rep, open(D / f"sim{VARIANT}.json", "w"), indent=1)
 out = dict(name=n, task=rep["task"], type=ttype, agent="mano", max_tau=float(tau.max()), max_track_err_rad=float(max(terr)),
            icp_residual_mm=float(np.median(res)), target_recon_move_mm=rep.get("object_goal_moved_mm"),
            target_sim_move_mm=rep.get("object_sim_moved_mm"), target_end_err_mm=rep.get("object_end_error_mm"),
-           wrist_track_end_mm=track, contact_steps=int(csteps), lift_mm=float(max(hpos) * 1000) if hpos else 0.0)
+           wrist_track_end_mm=track, contact_steps=int(csteps), lift_mm=float(max(hpos) * 1000) if hpos else 0.0,
+           end_lift_mm=float(hpos[-1] * 1000) if hpos else 0.0)
 out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN)
 json.dump(out, open(VD / f"{NN}.json", "w"), indent=1)
 print(json.dumps(rep), flush=True)

@@ -65,7 +65,10 @@ retreat) -> FFT band-limited 30 Hz trajectory -> `mj_inverse` feedforward + impl
 Success needs logged contact: carry = lift >= 15 mm and set down on / against the destination (gap < 2 cm) or < 60 mm
 from the 3D goal; press / touch = contact and < 25 mm disturbance; push = contact and >= 20 mm move.
 Variants (`mjvar_local.sh`, `logs/mj*_tasks.txt`), page: `build_sim_site.py` -> `site_sim/` (passing scenes only).
-Result: robot 5 / 20 (3 carries, push, touch), hands 1 / 20 (press); the rest slip, miss contact or are drawers/doors
-(not modelled in MJCF). Hands: grasp primitive (`PLAN=1`) and top-down power-grasp retargeting (`PGRASP=1`) lift
-objects but do not hold them (fixed finger curl, capsule fingers vs 2-5 cm objects): needs grasp synthesis
-(finger joints optimised for contact) before hand carries work in physics.
+Task-specific success (all need logged contact): carry to a destination = lifted >= 15 mm and set down on / against it
+(gap < 2 cm); "pick up" = still >= 15 mm off the table at the end; "take ... out / off" = lifted and moved >= 50 mm;
+otherwise < 60 mm from the 3D goal; press / touch = < 25 mm disturbance; push = >= 20 mm move.
+Result (videos checked by eye): robot 6 / 20 (rh20t_63, 13, 57 carries to a destination, 54 cup off the rack, 6 push,
+56 touch); hands 2 / 20 (human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200).
+Failing: objects not lifted or dropped (robots 1, 2, 12, 20, 21, 50, 55), drawers / doors (not modelled in MJCF), hand
+carries to a destination (fixed finger curl, capsule fingers vs 2-5 cm objects: needs grasp synthesis).

@@ -334,7 +334,7 @@ def run(name):
             dv = got - cd; dh = dv - (dv @ nn) * nn
             rt = np.linalg.norm(h[:2]) * 0.7; rd = np.linalg.norm(hd[:2]) * 0.7   # in-plane radii of the boxes
             rep.update(dest_gap_mm=float(max(0.0, np.linalg.norm(dh) - rt - rd) * 1000), released=bool(dd.xpos[tid] @ nn < (lift * 0.5 + (start @ nn))) if lift > 0 else True)
-        rep.update(contact_steps=int(contact_steps), lift_mm=lift * 1000, target_end_err_mm=float(np.linalg.norm(got - want) * 1000),
+        rep.update(contact_steps=int(contact_steps), lift_mm=lift * 1000, end_lift_mm=float((dd.xpos[tid] @ nrm - h0) * 1000), target_end_err_mm=float(np.linalg.norm(got - want) * 1000),
                    target_recon_move_mm=float(np.linalg.norm(want - start) * 1000),
                    target_sim_move_mm=float(np.linalg.norm(got - start) * 1000))
     json.dump(rep, open(OUT / f"{name}{'__' + VAR if VAR else ''}.json", "w"), indent=1)
