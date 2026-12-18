@@ -75,8 +75,10 @@ Press / touch (`APPROACH=1 PRESS_OFF=d`): fingers closed into one tip, approach 
 above; disturbance is measured from the settled object (objects that start floating settle first, `settle_mm`).
 Push (`PUSH=1`): direction = predicted TCP motion after contact on the table plane; closed gripper behind the object
 at mid-height, pushes 10 cm, leaves upward.
-Result (videos checked by eye): robot 10 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
-6, 53 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 3 / 20 (human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
+Grasp alignment (`GALIGN=1`): gripper rotated about the table normal so the fingers close across the object's
+narrowest horizontal side.
+Result (videos checked by eye): robot 11 / 20 (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
+12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22 touch, 7 press ("cover the box" as a press on top)); hands 3 / 20 (human_10 press; human_17 pick up a block with top-down power grasp + finger kp 200; human_11 touch,
 approach from above). Hands: contact-adaptive grasp (`ADAPT=1`: each finger closes until it touches, then
 squeezes) lifts objects but no hand carry to a destination succeeds yet (human_27 handset lifted, left behind). Proxy tasks (annotation type stands in for the instruction): rh20t_7 "cover the box" = press on
 top, rh20t_56 "play Jenga" = touch the tower, human_11 "stir the beaker" = touch the beaker.

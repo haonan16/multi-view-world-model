@@ -313,6 +313,31 @@ def run(name):
         def g(q, f):
             q = q.copy(); q[robot.dof - 2:] = f; return q
         kg = int(np.argmax(held)); kr = kg + int(np.argmax(~held[kg:])) if (~held[kg:]).any() else T
+        if os.environ.get("GALIGN") == "1":
+            # grasp orientation: rotate the gripper about the table normal (smallest rotation) so the fingers close
+            # across the object's narrowest horizontal side
+            tg0 = [o for o in F["objects"] if o["name"] == "target"][0]
+            Ro = np.asarray(tg0["poses"][0], float)[:3, :3]; ext_ = np.ptp(np.asarray(tg0["mesh"][0], float), 0)
+            hor = [i for i in range(3) if i != int(np.argmax(np.abs(Ro.T @ nrm_)))]
+            u = Ro[:, min(hor, key=lambda i: ext_[i])]; u = u - (u @ nrm_) * nrm_; u /= np.linalg.norm(u)
+            qr = torch.as_tensor(Qk[kg][None], dtype=torch.float32)
+            with torch.no_grad():
+                G = robot.fk(qr, base_t)[robot.hand_link][0].clone().numpy()
+            a_ = G[:3, 1] - (G[:3, 1] @ nrm_) * nrm_; a_ /= np.linalg.norm(a_) + 1e-9
+            best_ = None
+            for uu in (u, -u):
+                ang = np.arctan2(np.cross(a_, uu) @ nrm_, a_ @ uu)
+                if best_ is None or abs(ang) < abs(best_):
+                    best_ = ang
+            Rn = Rot.from_rotvec(nrm_ * best_).as_matrix() @ G[:3, :3]
+            tcp_w = G[:3, 3] + G[:3, 2] * robot.tcp_off                 # keep the TCP where it was
+            Gt = torch.as_tensor(Rn, dtype=torch.float32); pt = torch.as_tensor(tcp_w, dtype=torch.float32)
+            q = qr.clone().requires_grad_(True); opt = torch.optim.Adam([q], lr=0.01)
+            for _ in range(600):
+                H_ = robot.fk(q, base_t)[robot.hand_link][0]
+                L = ((H_[:3, 3] + H_[:3, 2] * robot.tcp_off - pt) ** 2).sum() + 0.1 * ((H_[:3, :3] - Gt) ** 2).sum()
+                opt.zero_grad(); L.backward(); opt.step()
+            Qk = Qk.copy(); Qk[kg] = q.detach().numpy()[0]
         W = [g(Qk[t], fo) for t in range(kg)]
         W += [g(above(Qk[kg], 0.10), fo), g(Qk[kg], fo), g(Qk[kg], 0.0), g(Qk[kg], 0.0), g(above(Qk[kg], 0.10), 0.0)]
         W += [g(Qk[t], 0.0) for t in range(kg + 1, min(kr, T))]
