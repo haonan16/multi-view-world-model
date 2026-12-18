@@ -595,7 +595,10 @@ lvl = np.zeros(5); touched = np.zeros(5, bool)
 kd_pour = next((k for k, o in enumerate(objs) if o["name"] == "dest"), None) if "pour" in str(z["task"]).lower() else None
 pour_tilt = [0.0]
 p_start = Dd.xpos[tb].copy() if tb >= 0 else None     # disturbance is measured from the settled object
-for s in range(NS):
+SLIPCTL = os.environ.get("SLIPCTL") == "1"
+_j0 = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "j0"); grip_ref = None; paused = 0; npause = 0
+s = 0
+while s < NS:
     ctrl_s = Qd[s].copy()
     if ADAPT and tb >= 0:
         # contact-adaptive grasp: while gripping, each finger keeps closing until it touches the object, then squeezes
@@ -633,6 +636,19 @@ for s in range(NS):
     kf = s / max(NS - 1, 1) * (T - 1); k0 = min(int(kf), T - 2); a = min(kf - k0, 1.0)
     p = ((1 - a) * pred[k0].astype(float) + a * pred[k0 + 1].astype(float)).astype(np.uint8)
     frames.append(np.concatenate([p, (0.5 * p + 0.5 * im).astype(np.uint8), im], 1))
+    # closed-loop grip: while gripping, if the object slips away from the palm (> 1 cm beyond the grasp distance),
+    # pause the trajectory and squeeze harder until it is back (at most 30 control steps per pause)
+    adv = True
+    if SLIPCTL and tb >= 0 and gc[s] > 0.5:
+        dpo = float(np.linalg.norm(Dd.xpos[_j0] - Dd.xpos[tb]))
+        if grip_ref is None and touched.sum() >= 2:
+            grip_ref = dpo
+        if grip_ref is not None and dpo > grip_ref + 0.01 and paused < 30 and npause < 300:
+            adv = False; paused += 1; npause += 1; lvl[:] = np.minimum(lvl + 0.05, 3.0)
+    elif gc[s] <= 0.5:
+        grip_ref = None
+    if adv:
+        s += 1; paused = 0
 VD = D.parent / "variants" if VARIANT else D.parent; VD.mkdir(exist_ok=True)
 NN = f"{n}__{VARIANT}" if VARIANT else n
 iio.imwrite(VD / f"{NN}.mp4", np.stack(frames), fps=FPS, codec="libx264", macro_block_size=8)
@@ -667,6 +683,7 @@ if ARTP is not None:
     out.update(part_joint_goal=float(_goal), part_joint_end=_end, part_progress=float(_end / _goal) if abs(_goal) > 1e-6 else 0.0)
 if kd_pour is not None:
     out["pour_tilt_over_dest_deg"] = pour_tilt[0]
+out["slip_pauses"] = int(npause)
 out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN); out["adaptive_grasp"] = ADAPT
 json.dump(out, open(VD / f"{NN}.json", "w"), indent=1)
 print(json.dumps(rep), flush=True)
