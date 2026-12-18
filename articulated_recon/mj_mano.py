@@ -413,7 +413,7 @@ elif len(_hk):                                                     # grip curve:
     gc = np.clip(np.minimum((_ts - g0_ + 0.25) / 0.25, (g1_ - _ts) / 0.25), 0, 1)
 else:
     gc = np.zeros(NS)
-ADAPT = os.environ.get("ADAPT") == "1"
+ADAPT = os.environ.get("ADAPT") == "1"; REGRIP = os.environ.get("REGRIP") == "1"
 if not ADAPT:
     Qd[:, 6:] += FLEX_SCALE * gc[:, None] * FLEX[None]
 qadr = [M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in jn]
@@ -449,11 +449,14 @@ for s in range(NS):
         if gc[s] > 0.5:
             pairs = {(M.geom_bodyid[c.geom1], M.geom_bodyid[c.geom2]) for c in Dd.contact[:Dd.ncon]}
             for g, js in enumerate(FGROUPS):
+                inc = any((tb, FB[j]) in pairs or (FB[j], tb) in pairs for j in js)
                 if not touched[g]:
-                    if any((tb, FB[j]) in pairs or (FB[j], tb) in pairs for j in js):
+                    if inc:
                         touched[g] = True; lvl[g] += 0.35
                     else:
                         lvl[g] = min(lvl[g] + 0.06, 3.0)
+                elif REGRIP and not inc:                     # lost contact while holding: close further (re-grip)
+                    lvl[g] = min(lvl[g] + 0.03, 3.0)
         else:
             lvl[:] = 0.0; touched[:] = False
         for g, js in enumerate(FGROUPS):
