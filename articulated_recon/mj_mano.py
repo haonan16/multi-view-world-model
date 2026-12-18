@@ -479,14 +479,14 @@ if WIPE:
     _bd = {i: mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}") for i in (0, 1, 4, 7, 10)}
     q0 = Q[0].copy(); q0[6:] = 0.0                                   # flat hand
     Dk_ = mujoco.MjData(M); Dk_.qpos[_qa] = q0; mujoco.mj_kinematics(M, Dk_)
-    nrm_p = np.cross(Dk_.xpos[_bd[4]] - Dk_.xpos[_bd[0]], Dk_.xpos[_bd[10]] - Dk_.xpos[_bd[0]]); nrm_p /= np.linalg.norm(nrm_p)
-    Rw0 = Rot.from_euler("XYZ", q0[3:6]).as_matrix(); pal_l = Rw0.T @ nrm_p        # palm normal in the wrist frame (either side)
-    best = None
-    for sg in (1, -1):
-        Ra = Rot.align_vectors([-up], [sg * nrm_p])[0].as_matrix(); Rn = Ra @ Rw0
-        if best is None or np.linalg.norm(Rot.from_matrix(Ra).as_rotvec()) < best[0]:
-            best = (np.linalg.norm(Rot.from_matrix(Ra).as_rotvec()), Rn)
-    qp = q0.copy(); qp[3:6] = Rot.from_matrix(best[1]).as_euler("XYZ")
+    nrm_p = np.cross(Dk_.xpos[_bd[1]] - Dk_.xpos[_bd[0]], Dk_.xpos[_bd[7]] - Dk_.xpos[_bd[0]]); nrm_p /= np.linalg.norm(nrm_p)
+    tips0 = np.mean([Dk_.xpos[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}")] for i in (3, 6, 9, 12)], 0)
+    qf_ = q0.copy(); qf_[6:] = FLEX * 1.5; Dk_.qpos[_qa] = qf_; mujoco.mj_kinematics(M, Dk_)
+    tips1 = np.mean([Dk_.xpos[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}")] for i in (3, 6, 9, 12)], 0)
+    nrm_p = nrm_p * (1.0 if (tips1 - tips0) @ nrm_p > 0 else -1.0)            # palm side = where the fingers curl
+    Rw0 = Rot.from_euler("XYZ", q0[3:6]).as_matrix()
+    Ra = Rot.align_vectors([-up], [nrm_p])[0].as_matrix()
+    qp = q0.copy(); qp[3:6] = Rot.from_matrix(Ra @ Rw0).as_euler("XYZ")
     Dk_.qpos[_qa] = qp; mujoco.mj_kinematics(M, Dk_)
     palm_c = 0.4 * Dk_.xpos[_bd[0]] + 0.6 * np.mean([Dk_.xpos[_bd[i]] for i in (1, 4, 7, 10)], 0)
     top = Po[:3, 3] + up * (hu + 0.008)
