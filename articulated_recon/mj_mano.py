@@ -512,7 +512,7 @@ if WIPE:
         q = q.copy(); q[:3] = q[:3] + dz * up; return q
     def _m(q, v):
         q = q.copy(); q[:3] = q[:3] + v; return q
-    press = _u(qp, -0.006)
+    press = _u(qp, float(os.environ.get("WIPE_DEPTH", -0.006)))
     WP = np.stack([Q[0], _u(Q[0], 0.12), _u(qp, 0.08), press, _m(press, 0.5 * dv), _m(press, dv), _m(press, 0.5 * dv), _u(_m(press, 0.5 * dv), 0.1)])
     GP = np.zeros(len(WP))
     NS = int(SEC * FPS * (len(WP) - 1)) + 1
