@@ -250,6 +250,19 @@ for k, o in enumerate(objs):
     h = P0[:3, 3] @ pn + pdist + low                            # lowest corner above the table -> rest on it
     P0[:3, 3] -= (h - 0.0005) * pn
     col = "0.95 0.55 0.15 1" if o["free"] else "0.85 0.8 0.6 1"
+    if o["free"] and os.environ.get("CLOTH_FLEX") == "1":    # deformable cloth: 2-D flex grid of the reconstructed size
+        ia_ = int(np.argmin(e)); ax_ = P0[:3, ia_] * (np.sign(P0[:3, ia_] @ pn) or 1.0)
+        Ra_ = Rot.align_vectors([pn], [ax_])[0].as_matrix(); Rc = Ra_ @ P0[:3, :3]
+        hor_ = [i for i in range(3) if i != ia_]
+        nx, ny = 9, 5; sx, sy = 2 * e[hor_[0]] / (nx - 1), 2 * e[hor_[1]] / (ny - 1)
+        Rg = np.stack([Rc[:, hor_[0]], Rc[:, hor_[1]], pn / np.linalg.norm(pn)], 1)
+        if np.linalg.det(Rg) < 0:
+            Rg[:, 1] *= -1
+        cpos = P0[:3, 3] - (P0[:3, 3] @ pn + pdist - 0.006) * pn
+        xml += (f'  <flexcomp name="target" type="grid" count="{nx} {ny} 1" spacing="{sx:.4f} {sy:.4f} 0.01" pos="{cpos[0]:.5f} {cpos[1]:.5f} {cpos[2]:.5f}" '
+                f'quat="{fq(Rg)}" radius="0.004" dim="2" mass="{OMASS}" rgba="{col}"><edge equality="true" damping="0.05"/>'
+                f'<contact condim="3" solref="0.005 1" selfcollide="none" contype="1" conaffinity="3" friction="{FRIC} 0.01 0.001"/></flexcomp>\n')
+        continue
     if o["free"]:
         xml += f'  <body name="{o["name"]}" pos="{P0[0, 3]:.5f} {P0[1, 3]:.5f} {P0[2, 3]:.5f}" quat="{fq(P0[:3, :3])}"><freejoint/>' \
                f'<geom type="box" size="{e[0]:.4f} {e[1]:.4f} {e[2]:.4f}" rgba="{col}" mass="{OMASS}" friction="{FRIC} 0.01 0.001" contype="1" conaffinity="3"/></body>\n'
@@ -617,6 +630,9 @@ R_ = mujoco.Renderer(M, H, W)
 sub = int(round(dt / M.opt.timestep)); frames = []
 tgt = next((k for k, o in enumerate(objs) if o["free"]), None)
 tb = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "target") if tgt is not None else -1
+FLEXC = os.environ.get("CLOTH_FLEX") == "1"
+if FLEXC:                                                     # cloth: track its centre vertex body
+    tb = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "target_22")
 if ARTP is not None:                                          # contact / progress on the moving part
     tb = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "part"); tgt = None
 pred = z["rgb0"]; terr = []; csteps = 0; hpos = []
@@ -659,8 +675,12 @@ while s < NS:
         mujoco.mj_step(M, Dd)
     terr.append(np.abs(Dd.qpos[qadr[3:6]] - Qd[s][3:6]).max())
     if tb >= 0:                                       # any hand geom touching the target body during this control step
-        bb = [(M.geom_bodyid[c.geom1], M.geom_bodyid[c.geom2]) for c in Dd.contact[:Dd.ncon]]
-        csteps += any((a == tb and b in hand_b) or (b == tb and a in hand_b) for a, b in bb)
+        if FLEXC:                                     # hand geom against the cloth flex
+            csteps += any((c.flex[0] >= 0 and c.geom[1] >= 0 and M.geom_bodyid[c.geom[1]] in hand_b) or
+                          (c.flex[1] >= 0 and c.geom[0] >= 0 and M.geom_bodyid[c.geom[0]] in hand_b) for c in Dd.contact[:Dd.ncon])
+        else:
+            bb = [(M.geom_bodyid[c.geom1], M.geom_bodyid[c.geom2]) for c in Dd.contact[:Dd.ncon]]
+            csteps += any((a == tb and b in hand_b) or (b == tb and a in hand_b) for a, b in bb)
         hpos.append(float((Dd.xpos[tb] - p_start) @ up))
         if kd_pour is not None:
             Rt_ = Dd.xmat[tb].reshape(3, 3); tilt_ = np.degrees(np.arccos(np.clip(np.max(np.abs(Rt_.T @ up)), -1, 1)))
