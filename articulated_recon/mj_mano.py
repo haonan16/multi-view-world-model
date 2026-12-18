@@ -515,8 +515,25 @@ elif PLAN:
         WP += [qa_, Qpre, Q[kg], Q[kg], upq(kg, 0.08)]; GP += [0.0, 0.0, 1.0, 1.0, 1.0]
     else:
         WP += [upq(kg, 0.08), Q[kg], Q[kg], Q[kg], upq(kg, 0.08)]; GP += [0.0, 0.0, 1.0, 1.0, 1.0]
-    for t in range(kg + 1, min(kr, T)):
-        WP.append(Q[t]); GP.append(1.0)
+    POUR = "pour" in str(z["task"]).lower() and os.environ.get("POUR") == "1"
+    if POUR:
+        # pour: carry the held cup above the destination cup, tilt the wrist 100 deg about a horizontal axis, hold,
+        # tilt back, then continue to the release
+        _kd = next((k for k, o in enumerate(objs) if o["name"] == "dest"), None); _tg = next((k for k, o in enumerate(objs) if o["free"]), None)
+        cd_ = OP[_kd][0][:3, 3]; hd_ = float(np.abs(OP[_kd][0][:3, :3].T @ up) @ (np.array(objs[_kd]["ext"]) / 2))
+        ct_ = OP[_tg][0][:3, 3]; ht_ = float(np.abs(OP[_tg][0][:3, :3].T @ up) @ (np.array(objs[_tg]["ext"]) / 2))
+        hv = cd_ - ct_; hv -= (hv @ up) * up
+        above = (cd_ - (cd_ @ up) * up) + up * (cd_ @ up + hd_ + ht_ + 0.04)          # cup centre above the destination
+        delta = above - (ct_ + up * 0.0) - hv / (np.linalg.norm(hv) + 1e-9) * 0.04     # stop slightly short (spout over it)
+        qa = Q[kg].copy(); qa[:3] = qa[:3] + delta
+        ax_ = np.cross(up, hv / (np.linalg.norm(hv) + 1e-9)); ax_ /= np.linalg.norm(ax_) + 1e-9
+        R0_ = Rot.from_euler("XYZ", qa[3:6]).as_matrix()
+        qt = qa.copy(); qt[3:6] = Rot.from_matrix(Rot.from_rotvec(ax_ * np.radians(100)).as_matrix() @ R0_).as_euler("XYZ")
+        qt[3:6] = qa[3:6] + ((qt[3:6] - qa[3:6] + np.pi) % (2 * np.pi) - np.pi)          # shortest angle
+        WP += [qa, qa, qt, qt, qa]; GP += [1.0] * 5
+    else:
+        for t in range(kg + 1, min(kr, T)):
+            WP.append(Q[t]); GP.append(1.0)
     if kr < T:
         _pu = float(os.environ.get("PLACE_UP", 0.0))            # release this high above the place pose (drop onto it)
         WP += [upq(kr, 0.03 + _pu), upq(kr, _pu), upq(kr, _pu), upq(kr, 0.08 + _pu)]; GP += [1.0, 1.0, 0.0, 0.0]
@@ -575,6 +592,8 @@ for _ in range(300):                                  # settle the objects with 
 FGROUPS = [(1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12), (13, 14, 15)]   # index, middle, pinky, ring, thumb
 FB = {j: mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{j}") for j in range(1, 16)}
 lvl = np.zeros(5); touched = np.zeros(5, bool)
+kd_pour = next((k for k, o in enumerate(objs) if o["name"] == "dest"), None) if "pour" in str(z["task"]).lower() else None
+pour_tilt = [0.0]
 p_start = Dd.xpos[tb].copy() if tb >= 0 else None     # disturbance is measured from the settled object
 for s in range(NS):
     ctrl_s = Qd[s].copy()
@@ -605,6 +624,11 @@ for s in range(NS):
         bb = [(M.geom_bodyid[c.geom1], M.geom_bodyid[c.geom2]) for c in Dd.contact[:Dd.ncon]]
         csteps += any((a == tb and b in hand_b) or (b == tb and a in hand_b) for a, b in bb)
         hpos.append(float((Dd.xpos[tb] - p_start) @ up))
+        if kd_pour is not None:
+            Rt_ = Dd.xmat[tb].reshape(3, 3); tilt_ = np.degrees(np.arccos(np.clip(np.max(np.abs(Rt_.T @ up)), -1, 1)))
+            dv_ = Dd.xpos[tb] - OP[kd_pour][0][:3, 3]; hor_ = np.linalg.norm(dv_ - (dv_ @ up) * up)
+            if hor_ < 0.5 * max(objs[kd_pour]["ext"]) + 0.04 and dv_ @ up > 0:
+                pour_tilt[0] = max(pour_tilt[0], float(tilt_))
     R_.update_scene(Dd, camera="view0"); im = R_.render()
     kf = s / max(NS - 1, 1) * (T - 1); k0 = min(int(kf), T - 2); a = min(kf - k0, 1.0)
     p = ((1 - a) * pred[k0].astype(float) + a * pred[k0 + 1].astype(float)).astype(np.uint8)
@@ -641,6 +665,8 @@ if ARTP is not None:
     _pj = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, "part_j"); _goal = (ARTP["sv"][-1] - ARTP["sv"][0]) * (np.pi / 2 if ARTP["hinge"] else 0.25)
     _end = float(Dd.qpos[M.jnt_qposadr[_pj]])
     out.update(part_joint_goal=float(_goal), part_joint_end=_end, part_progress=float(_end / _goal) if abs(_goal) > 1e-6 else 0.0)
+if kd_pour is not None:
+    out["pour_tilt_over_dest_deg"] = pour_tilt[0]
 out["variant"] = VARIANT or "default"; out["plan"] = bool(PLAN); out["adaptive_grasp"] = ADAPT
 json.dump(out, open(VD / f"{NN}.json", "w"), indent=1)
 print(json.dumps(rep), flush=True)

@@ -22,6 +22,8 @@ def success(n, d):
         return False, 1e9
     if d.get("wrist_track_end_mm", 0) > 30:
         return False, 1e9
+    if t == "carry" and "pour_tilt_over_dest_deg" in d:          # pour: lifted, tilted >= 60 deg over the destination cup
+        return d.get("lift_mm", 0) >= 15 and d["pour_tilt_over_dest_deg"] >= 60, -d["pour_tilt_over_dest_deg"]
     if t == "carry":
         if "dest_gap_mm" in d:                                    # carry to a destination: lifted and set down on / against it
             if "dest_gap_start_mm" in d:                          # carried there: the gap to the destination closed
