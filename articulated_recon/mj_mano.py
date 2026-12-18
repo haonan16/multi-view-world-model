@@ -375,7 +375,7 @@ if PLAN:
     def upq(t, dz):
         q = Q[t].copy(); q[:3] = q[:3] + dz * up; return q
     WP, GP = [], []
-    for t in range(kg):
+    for t in ((0,) if os.environ.get("DIRECT") == "1" else range(kg)):   # DIRECT: start -> pre-grasp
         WP.append(Q[t]); GP.append(0.0)
     if Qpre is not None:                                      # approach with the open hand, then close into the planned grasp
         qa_ = Qpre.copy(); qa_[:3] = qa_[:3] + 0.08 * up
