@@ -85,8 +85,10 @@ Re-annotation: rh20t_21 destination (the silver holder, visible in view 0) added
 Gripper kept above the table (`ROBOT_MIN=0.05`: keyframes whose TCP is below 5 cm are lifted; direct approach lifts
 straight up first) -- fitted start poses had the gripper in the table, dragging the arm; rh20t_1 target re-annotated
 (the small block on the left).
-Result (videos checked by eye): robot 19 / 20 (incl. rh20t_1 block picked up and moved right, rh20t_20 Megablok onto
-the baseplate; rh20t_19 excluded) (incl. rh20t_21 roll placed on its holder) (incl. rh20t_25 microwave door opened via the modelled handle) (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
+Solid static objects (`STATIC_COLLIDE=1`) and pushes at the object's own centre (+`PUSH_H`) with a direct approach:
+rh20t_19 cue pushed along the pool table (stand-in for "hit the pool ball"; the ball is not modelled).
+Result (videos checked by eye): robot 20 / 20 (incl. rh20t_1 block picked up and moved right, rh20t_20 Megablok onto
+the baseplate) (incl. rh20t_21 roll placed on its holder) (incl. rh20t_25 microwave door opened via the modelled handle) (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
 55 block moved to the right, 2 block taken out of the gift box (box not a collision object), 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 10 / 20 (human_29 drawer closed (`ARTIC=1` in the hand sim: drawer front on a slide joint with a modelled
 handle, fingertip on the handle, moved along the joint path; opening, human_21, reaches only 24%);
 human_6 touch with the fingertip 3 cm above the top (`TIP_OFF`; stand-in for "sharpen the pencil");

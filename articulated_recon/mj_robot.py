@@ -199,7 +199,7 @@ def build_xml(robot, F, name, mdir):
             objs += (f'<body name="{o["name"]}" pos="{vec(c + n * 0.002)}" quat="{quat(P0[:3, :3])}"><freejoint/>'
                      f'<geom type="box" size="{vec(h)}" rgba="{col}" mass="{MASS}" friction="{FRIC} 0.02 0.001" condim="4" contype="1" conaffinity="3"/></body>')
         else:
-            objs += f'<geom name="{o["name"]}" type="box" size="{vec(h)}" pos="{vec(c)}" quat="{quat(P0[:3, :3])}" rgba="{col}" contype="0" conaffinity="0"/>'
+            objs += f'<geom name="{o["name"]}" type="box" size="{vec(h)}" pos="{vec(c)}" quat="{quat(P0[:3, :3])}" rgba="{col}" {'contype="1" conaffinity="3"' if os.environ.get("STATIC_COLLIDE") == "1" else 'contype="0" conaffinity="0"'}/>'
     g = -9.81 * n
     return f"""<mujoco model="{name}"><compiler angle="radian" meshdir="{mdir}"/>
 <option timestep="{1 / SIM_HZ}" gravity="{vec(g)}" integrator="implicitfast" cone="elliptic" impratio="10"/>
@@ -281,7 +281,8 @@ def run(name):
             ct = ds_.xpos[tb_].copy()
         r_ = float(np.abs(P0t[:3, :3].T @ dirv) @ ht)                  # object half-size along the push direction
         hgt = float(ct @ nrm_ + float(F["plane"][1]))                  # centre height above the table
-        mid = ct - nrm_ * (hgt / 2)                                    # mid-height of the object (on its column)
+        mid = ct if os.environ.get("STATIC_COLLIDE") == "1" else ct - nrm_ * (hgt / 2)   # object on a support: its own centre
+        mid = mid + nrm_ * float(os.environ.get("PUSH_H", 0.0))       # raise the pushing fingertips above the support
 
         def ik_p(qref, goal):
             qr = torch.as_tensor(qref[None], dtype=torch.float32)
@@ -296,7 +297,10 @@ def run(name):
         behind = mid - dirv * (r_ + 0.02)
         w1 = ik_p(Qk[kc], behind + nrm_ * 0.08); w2 = ik_p(w1, behind); w3 = ik_p(w2, behind + dirv * (dpush + 0.02))
         w4 = ik_p(w3, behind + dirv * (dpush + 0.02) + nrm_ * 0.08)
-        Qk = np.concatenate([Qk[:kc], [w1, w2, w3, w4]]); Qk[:, robot.dof - 2:] = 0.0; T = len(Qk)
+        pre = Qk[:kc]
+        if os.environ.get("DIRECT") == "1":                            # start -> straight up -> over the object
+            pre = np.stack([Qk[0], ik_p(Qk[0], TC[0] + nrm_ * 0.12)])
+        Qk = np.concatenate([pre, [w1, w2, w3, w4]]); Qk[:, robot.dof - 2:] = 0.0; T = len(Qk)
     tg_ = [o for o in F["objects"] if o["name"] == "target"]
     held = np.asarray(tg_[0].get("held", np.zeros(T, bool)), bool) if tg_ and len(tg_[0].get("held", [])) == T else np.zeros(T, bool)
     gripper = "hand.urdf" not in str(robot.urdf)
