@@ -338,6 +338,23 @@ def run(name):
                 L = ((H_[:3, 3] + H_[:3, 2] * robot.tcp_off - pt) ** 2).sum() + 0.1 * ((H_[:3, :3] - Gt) ** 2).sum()
                 opt.zero_grad(); L.backward(); opt.step()
             Qk = Qk.copy(); Qk[kg] = q.detach().numpy()[0]
+        if os.environ.get("GRASP_AT") == "1":
+            # grasp the object where it actually rests: TCP at the settled object centre, gripper orientation kept
+            tb_ = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "target")
+            if tb_ >= 0:
+                ds_ = mujoco.MjData(m); ds_.qpos[qa] = Qk[0]; ds_.ctrl[:] = Qk[0]; mujoco.mj_forward(m, ds_)
+                for _ in range(300):
+                    ds_.ctrl[:] = Qk[0]; mujoco.mj_step(m, ds_)
+                ctr = torch.as_tensor(ds_.xpos[tb_].copy(), dtype=torch.float32)
+                qr = torch.as_tensor(Qk[kg][None], dtype=torch.float32)
+                with torch.no_grad():
+                    R0 = robot.fk(qr, base_t)[robot.hand_link][0, :3, :3].clone()
+                q = qr.clone().requires_grad_(True); opt = torch.optim.Adam([q], lr=0.01)
+                for _ in range(600):
+                    H_ = robot.fk(q, base_t)[robot.hand_link][0]
+                    L = ((H_[:3, 3] + H_[:3, 2] * robot.tcp_off - ctr) ** 2).sum() + 0.05 * ((H_[:3, :3] - R0) ** 2).sum()
+                    opt.zero_grad(); L.backward(); opt.step()
+                Qk = Qk.copy(); Qk[kg] = q.detach().numpy()[0]
         W = [g(Qk[t], fo) for t in ((0,) if os.environ.get("DIRECT") == "1" else range(kg))]   # DIRECT: start -> pre-grasp
         W += [g(above(Qk[kg], 0.10), fo), g(Qk[kg], fo), g(Qk[kg], 0.0), g(Qk[kg], 0.0), g(above(Qk[kg], 0.10), 0.0)]
         W += [g(Qk[t], 0.0) for t in range(kg + 1, min(kr, T))]
