@@ -631,8 +631,9 @@ if os.environ.get("HAND_MIN"):                         # FFT overshoot between w
             continue
         _Dk2.qpos[:] = 0; _Dk2.qpos[_qa2] = Qd[i_]; mujoco.mj_kinematics(M, _Dk2)
         lo_ = min(float(_Dk2.xpos[b_] @ up + pdist) for b_ in _bd2) - 0.013
-        if lo_ < 0.015:
-            Qd[i_, :3] = Qd[i_, :3] + (0.015 - lo_) * up
+        mm_ = float(os.environ.get("TRAJ_MIN", 0.015))           # joint clearance (fingertips extend past the last joint)
+        if lo_ < mm_:
+            Qd[i_, :3] = Qd[i_, :3] + (mm_ - lo_) * up
 dt = 1 / FPS; Vd = np.gradient(Qd, dt, axis=0); Ad = np.gradient(Vd, dt, axis=0)
 tau = []
 mujoco.mj_resetData(M, Dd)
