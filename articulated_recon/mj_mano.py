@@ -681,6 +681,10 @@ while s < NS:
             M.actuator_gainprm[ai, 0] = kk; M.actuator_biasprm[ai, 1] = -kk; M.actuator_biasprm[ai, 2] = -kk / 20
         if soft:
             ctrl_s[:3] = ctrl_s[:3] - up * 0.02
+    if os.environ.get("HOLD_SOFT"):                    # compliant wrist while holding (no yanking the grasp)
+        kk = float(os.environ["HOLD_SOFT"]) if gc[s] > 0.5 else 3000.0
+        for ai in range(3):
+            M.actuator_gainprm[ai, 0] = kk; M.actuator_biasprm[ai, 1] = -kk; M.actuator_biasprm[ai, 2] = -kk / 20
     Dd.ctrl[:] = ctrl_s; Dd.qfrc_applied[:] = 0; Dd.qfrc_applied[vadr] = tau_s[s]     # inverse-dynamics feedforward
     for _ in range(sub):
         mujoco.mj_step(M, Dd)
