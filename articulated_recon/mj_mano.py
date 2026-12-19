@@ -354,7 +354,7 @@ if os.environ.get("GSYN") == "1" and ttype == "carry" and held.any():
         Po[:3, 3] -= (Po[:3, 3] @ pn + pdist + lowc - 0.0005) * pn
         Po = _rest_pose(Po)
         cb = torch.tensor(Po[:3, 3], dtype=torch.float32); Rb_ = torch.tensor(Po[:3, :3], dtype=torch.float32)
-        eb = torch.tensor(np.maximum(eo, 0.008), dtype=torch.float32)
+        eb = torch.tensor(np.maximum(eo - float(os.environ.get("GSYN_SQUEEZE", 0.0)), 0.008), dtype=torch.float32)   # squeeze: pads aim inside
         upt = torch.tensor(up, dtype=torch.float32)
 
         def sdf(P_):
@@ -602,7 +602,7 @@ elif PLAN:
         qa = Q[kg].copy(); qa[:3] = qa[:3] + delta
         ax_ = np.cross(up, hv / (np.linalg.norm(hv) + 1e-9)); ax_ /= np.linalg.norm(ax_) + 1e-9
         R0_ = Rot.from_euler("XYZ", qa[3:6]).as_matrix()
-        qt = qa.copy(); qt[3:6] = Rot.from_matrix(Rot.from_rotvec(ax_ * np.radians(100)).as_matrix() @ R0_).as_euler("XYZ")
+        qt = qa.copy(); qt[3:6] = Rot.from_matrix(Rot.from_rotvec(ax_ * np.radians(float(os.environ.get("POUR_DEG", 100)))).as_matrix() @ R0_).as_euler("XYZ")
         qt[3:6] = qa[3:6] + ((qt[3:6] - qa[3:6] + np.pi) % (2 * np.pi) - np.pi)          # shortest angle
         WP += [qa, qa, qt, qt, qa]; GP += [1.0] * 5
     else:
@@ -689,6 +689,8 @@ FB = {j: mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{j}") for j in range(
 lvl = np.zeros(5); touched = np.zeros(5, bool)
 kd_pour = next((k for k, o in enumerate(objs) if o["name"] == "dest"), None) if "pour" in str(z["task"]).lower() else None
 pour_tilt = [0.0]; cloth_off = [0.0]
+if tb >= 0:
+    _R0t = Dd.xmat[tb].reshape(3, 3); ia_up0 = int(np.argmax(np.abs(_R0t.T @ up))); sg_up0 = float(np.sign(_R0t[:, ia_up0] @ up) or 1.0)
 p_start = Dd.xpos[tb].copy() if tb >= 0 else None     # disturbance is measured from the settled object
 SLIPCTL = os.environ.get("SLIPCTL") == "1"
 _j0 = mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, "j0"); grip_ref = None; paused = 0; npause = 0
@@ -754,7 +756,7 @@ while s < NS:
         if FLEXC:                                     # cloth off the table: its LOWEST vertex height above the table
             fv_ = Dd.flexvert_xpos.reshape(-1, 3); cloth_off[0] = max(cloth_off[0], float(np.min(fv_ @ up + pdist)))
         if kd_pour is not None:
-            Rt_ = Dd.xmat[tb].reshape(3, 3); tilt_ = np.degrees(np.arccos(np.clip(np.max(np.abs(Rt_.T @ up)), -1, 1)))
+            Rt_ = Dd.xmat[tb].reshape(3, 3); tilt_ = np.degrees(np.arccos(np.clip(Rt_[:, ia_up0] @ up * sg_up0, -1, 1)))   # the axis that started vertical
             dv_ = Dd.xpos[tb] - OP[kd_pour][0][:3, 3]; hor_ = np.linalg.norm(dv_ - (dv_ @ up) * up)
             if hor_ < 0.5 * max(objs[kd_pour]["ext"]) + 0.04 and dv_ @ up > 0:
                 pour_tilt[0] = max(pour_tilt[0], float(tilt_))

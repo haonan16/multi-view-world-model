@@ -53,7 +53,7 @@ def success(n, d):
 
 EXCLUDED = {   # failed the visual check although the numbers pass
     "rh20t_human_13": "the only passing run (fl_0.35) flings the block out of view after 6 contact steps; it lands near the goal by chance",
-    "rh20t_human_9": "\"pour the water\": the cup is only set down next to the other cup, nothing is poured",
+    "rh20t_human_9": "\"pour the water\": with the squeeze grasp the cup is carried up next to the other cup but falls out of the hand there; the measured tilt is the fall, not a pour",
 }
 
 
