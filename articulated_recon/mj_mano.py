@@ -368,15 +368,15 @@ if os.environ.get("GSYN") == "1" and ttype == "carry" and held.any():
         ex = torch.zeros(45, requires_grad=True)
         pc0 = PC[kg_:kg_ + 1].detach().clone()
         opt = torch.optim.Adam([{"params": [go], "lr": 0.02}, {"params": [tr], "lr": 0.005}, {"params": [ex], "lr": 0.03}])
-        tips = [745, 317, 445]
+        tips = [745, 317, 445, 556, 673] if os.environ.get("GSYN_ALL") == "1" else [745, 317, 445]   # thumb, index, middle (+ ring, pinky)
         for it in range(500):
             v_, Jw_, _, hp_ = mano(go[None], tr[None], pc0, betas, extra=ex[None])
             v_ = v_[0]; sd_t = sdf(v_[tips])
             L = 10 * (sd_t ** 2).sum()                                          # pads on the surface
-            dth = v_[745] - cb; dfi = 0.5 * (v_[317] + v_[445]) - cb
+            dth = v_[745] - cb; dfi = (v_[tips[1:]].mean(0)) - cb
             if os.environ.get("GSYN_SIDE") == "1":                # pinch across the sides (horizontal opposition)
                 dth = dth - (dth @ upt) * upt; dfi = dfi - (dfi @ upt) * upt
-                L = L + 20 * (((v_[745] - cb) @ upt) ** 2 + ((0.5 * (v_[317] + v_[445]) - cb) @ upt) ** 2)   # pads at mid-height
+                L = L + 20 * (((v_[745] - cb) @ upt) ** 2 + ((v_[tips[1:]].mean(0) - cb) @ upt) ** 2)   # pads at mid-height
             L = L + 5 * torch.relu((dth * dfi).sum() / (dth.norm() * dfi.norm() + 1e-6) + 0.5)   # opposition
             pen = sdf(v_[::3]); L = L + 50 * (torch.relu(-pen) ** 2).sum()      # no penetration
             ht_ = v_[::3] @ upt + float(pdist); L = L + 50 * (torch.relu(0.002 - ht_) ** 2).sum()   # above the table
