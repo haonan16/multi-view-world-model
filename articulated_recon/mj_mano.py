@@ -394,6 +394,19 @@ if os.environ.get("GSYN") == "1" and ttype == "carry" and held.any():
         for t in range(kg_, min(kr_ + 1, T)):
             Q[t][:3] = trn + (Q[t][:3] - base_); Q[t][3:6] = eu; Q[t][6:] = fe
         Qpre[:3] = trn + up * 0.0; Qpre[3:6] = eu                                  # pre-grasp: same wrist, fitted (open) fingers
+        if os.environ.get("APPROACH_PALM") == "1":
+            # approach along the palm normal: the pre-grasp sits 6 cm back from the grasp on the palm's side (+2 cm up),
+            # so the open hand moves in around the object instead of landing on it
+            _jnp = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i in range(1, 16) for a in "xyz"]
+            _qap = np.array([M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in _jnp])
+            _bp = lambda i: mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}")
+            _Dp = mujoco.MjData(M); qg_ = Q[kg_].copy(); qg_[:3] = trn; qg_[3:6] = eu; qg_[6:] = fe
+            _Dp.qpos[_qap] = qg_; mujoco.mj_kinematics(M, _Dp)
+            pc_ = 0.4 * _Dp.xpos[_bp(0)] + 0.6 * np.mean([_Dp.xpos[_bp(i)] for i in (1, 4, 7, 10)], 0)
+            pn_ = np.cross(_Dp.xpos[_bp(1)] - _Dp.xpos[_bp(0)], _Dp.xpos[_bp(7)] - _Dp.xpos[_bp(0)]); pn_ /= np.linalg.norm(pn_) + 1e-9
+            if (cb.numpy() - pc_) @ pn_ < 0:                              # palm normal points at the object
+                pn_ = -pn_
+            Qpre[:3] = Qpre[:3] - pn_ * 0.06 + up * 0.02
         if os.environ.get("OPEN_APPROACH") == "1":                               # flat open hand on the way in
             Qpre[6:] = 0.0
         Q[:, 3:6] = np.unwrap(Q[:, 3:6], axis=0)
