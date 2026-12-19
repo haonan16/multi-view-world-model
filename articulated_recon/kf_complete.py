@@ -107,6 +107,9 @@ def _complete(name):
         R0 = tg["poses"][0][:3, :3]; L = ext
         ax_up = int(np.argmax(np.abs(R0.T @ UP))); hor = [i for i in range(3) if i != ax_up]
         toward = tc.mean(0) - rest; toward -= (toward @ UP) * UP
+        if os.environ.get("FRONT_FROM_CAM") == "1":                # the drawer front is the face seen in the input view
+            c0_ = pickle.load(open(d / "robot.pkl", "rb"))["c2w"][0][:3, 3]
+            toward = c0_ - rest; toward -= (toward @ UP) * UP
         fa = max(hor, key=lambda i: abs(R0[:, i] @ toward)); sgn = np.sign(R0[:, fa] @ toward) or 1.0
         nf = sgn * R0[:, fa]; wa = [i for i in hor if i != fa][0]; wdir = R0[:, wa]
         up = np.sign(R0[:, ax_up] @ UP) * R0[:, ax_up]

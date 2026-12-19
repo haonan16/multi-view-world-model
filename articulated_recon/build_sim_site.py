@@ -52,7 +52,7 @@ def success(n, d):
 
 
 EXCLUDED = {   # failed the visual check although the numbers pass
-    "rh20t_human_21": "the drawer front is reconstructed on the cabinet's top edge; it is pulled ~39 cm up into the air, not opened",
+    "rh20t_human_21": "drawer front placement unreliable; with the camera-facing front the drawer opens 93% in the numbers, but it is at the edge of view 0 and the hand is out of frame, so it cannot be checked",
     "rh20t_human_9": "\"pour the water\": the cup is only set down next to the other cup, nothing is poured",
 }
 
