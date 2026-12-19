@@ -381,6 +381,8 @@ if os.environ.get("GSYN") == "1" and ttype == "carry" and held.any():
             pen = sdf(v_[::3]); L = L + 50 * (torch.relu(-pen) ** 2).sum()      # no penetration
             ht_ = v_[::3] @ upt + float(pdist); L = L + 50 * (torch.relu(0.002 - ht_) ** 2).sum()   # above the table
             L = L + 1e-3 * (ex ** 2).sum() + 0.1 * ((go - go0) ** 2).sum()
+            if os.environ.get("GSYN_PALM") == "1":                 # palm close to the object (wrap, not fingertip reach)
+                pc_ = Jw_[0][[0, 1, 4, 7, 10]].mean(0); L = L + 20 * (sdf(pc_[None])[0] - 0.02) ** 2
             opt.zero_grad(); L.backward(); opt.step()
         with torch.no_grad():
             v_, _, _, hp_ = mano(go[None], tr[None], pc0, betas, extra=ex[None])
