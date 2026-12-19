@@ -562,6 +562,7 @@ elif PLAN:
         WP.append(Q[t]); GP.append(0.0)
     if os.environ.get("DIRECT") == "1":                       # lift straight up first, then over to the pre-grasp
         WP.append(upq(0, 0.12)); GP.append(0.0)
+    GWP = len(WP) + 1                                         # waypoint index of the grasp descent (for phase-wise clearance)
     if Qpre is not None:                                      # approach with the open hand, then close into the planned grasp
         qa_ = Qpre.copy(); qa_[:3] = qa_[:3] + 0.08 * up
         WP += [qa_, Qpre, Q[kg], Q[kg], upq(kg, 0.08)]; GP += [0.0, 0.0, 1.0, 1.0, 1.0]
@@ -626,9 +627,14 @@ if os.environ.get("HAND_MIN"):                         # FFT overshoot between w
     _qa2 = np.array([M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in _jn2])
     _bd2 = [mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}") for i in range(16)]
     _Dk2 = mujoco.MjData(M)
+    _nwp = len(WP) if "WP" in globals() and hasattr(WP, "__len__") else None
     for i_ in range(len(Qd)):
         if gc[i_] > 0.5:                                 # gripping: the hand must reach the object
             continue
+        if "GWP" in globals() and _nwp:                  # grasp descent .. lift: planned contact, no clearance
+            wp_ = i_ / max(len(Qd) - 1, 1) * (_nwp - 1)
+            if GWP - 1.0 <= wp_ <= GWP + 3.0:
+                continue
         _Dk2.qpos[:] = 0; _Dk2.qpos[_qa2] = Qd[i_]; mujoco.mj_kinematics(M, _Dk2)
         lo_ = min(float(_Dk2.xpos[b_] @ up + pdist) for b_ in _bd2) - 0.013
         mm_ = float(os.environ.get("TRAJ_MIN", 0.015))           # joint clearance (fingertips extend past the last joint)
