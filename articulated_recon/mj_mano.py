@@ -220,6 +220,10 @@ if HANDMESH:                                                   # rest-pose MANO 
         sh_ = float(os.environ.get("MESH_SHRINK", 1.0)); P_ = P_.mean(0) + sh_ * (P_ - P_.mean(0))   # no overlap at joints
         if len(P_) >= 8:
             HPARTS[i_] = " ".join(f"{x:.5f}" for x in P_.reshape(-1))
+_oc = np.mean([OP[k][0][:3, 3] for k in range(len(objs))], 0) if objs else Wc[0][:3, 3]   # overview camera on the objects
+_hz = C0[:3, 3] - _oc; _hz -= (_hz @ up) * up; _hz /= np.linalg.norm(_hz) + 1e-9
+OVp = _oc + up * 0.8 + _hz * 0.4; _f = (_oc - OVp) / np.linalg.norm(_oc - OVp); _zc = -_f
+_xc = np.cross(up, _zc); _xc /= np.linalg.norm(_xc) + 1e-9; _yc = np.cross(_zc, _xc); OVR = np.stack([_xc, _yc, _zc], 1)
 xml = f"""<mujoco model="mano_{n}">
  <option timestep="{os.environ.get('DT', '0.002')}" integrator="implicitfast" gravity="{-9.81 * pn[0]:.4f} {-9.81 * pn[1]:.4f} {-9.81 * pn[2]:.4f}" cone="elliptic" impratio="10"/>
  <visual><global offwidth="{W}" offheight="{H}"/><quality shadowsize="2048"/></visual>
@@ -227,6 +231,7 @@ xml = f"""<mujoco model="mano_{n}">
  <worldbody>
   <light pos="{C0[0, 3]:.3f} {C0[1, 3]:.3f} {C0[2, 3]:.3f}" dir="{-pn[0]:.3f} {-pn[1]:.3f} {-pn[2]:.3f}" directional="true"/>
   <camera name="view0" pos="{C0[0, 3]:.5f} {C0[1, 3]:.5f} {C0[2, 3]:.5f}" quat="{fq(Rc)}" fovy="{fovy:.3f}"/>
+  <camera name="overview" pos="{OVp[0]:.5f} {OVp[1]:.5f} {OVp[2]:.5f}" quat="{fq(OVR)}" fovy="60"/>
   <geom name="table" type="box" size="0.8 0.8 0.01" pos="{tc[0] - 0.01 * pn[0]:.5f} {tc[1] - 0.01 * pn[1]:.5f} {tc[2] - 0.01 * pn[2]:.5f}" quat="{fq(Rt)}" rgba="0.45 0.45 0.5 1" friction="1.0 0.01 0.001" contype="1" conaffinity="3"/>
 """
 ARTP = None
@@ -726,7 +731,7 @@ while s < NS:
             dv_ = Dd.xpos[tb] - OP[kd_pour][0][:3, 3]; hor_ = np.linalg.norm(dv_ - (dv_ @ up) * up)
             if hor_ < 0.5 * max(objs[kd_pour]["ext"]) + 0.04 and dv_ @ up > 0:
                 pour_tilt[0] = max(pour_tilt[0], float(tilt_))
-    R_.update_scene(Dd, camera="view0"); im = R_.render()
+    R_.update_scene(Dd, camera="overview" if os.environ.get("OVERVIEW") == "1" else "view0"); im = R_.render()
     kf = s / max(NS - 1, 1) * (T - 1); k0 = min(int(kf), T - 2); a = min(kf - k0, 1.0)
     p = ((1 - a) * pred[k0].astype(float) + a * pred[k0 + 1].astype(float)).astype(np.uint8)
     frames.append(np.concatenate([p, (0.5 * p + 0.5 * im).astype(np.uint8), im], 1))

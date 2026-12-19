@@ -52,7 +52,6 @@ def success(n, d):
 
 
 EXCLUDED = {   # failed the visual check although the numbers pass
-    "rh20t_human_21": "drawer front placement unreliable; with the camera-facing front the drawer opens 93% in the numbers, but it is at the edge of view 0 and the hand is out of frame, so it cannot be checked",
     "rh20t_human_9": "\"pour the water\": the cup is only set down next to the other cup, nothing is poured",
 }
 
@@ -96,6 +95,7 @@ def card(n, grp, cherry=False):
                   + (f" · target moved {sm['target_sim_move_mm']:.0f} mm in sim vs {sm['target_recon_move_mm']:.0f} mm in 3D, end error {sm['target_end_err_mm']:.0f} mm"
                      if sm.get("target_end_err_mm") is not None else "")
                   + (f" · door / drawer moved {100 * sm['part_progress']:.0f}% of the way to its goal" if "part_progress" in sm else "")
+                  + (" · shown from an overview camera (the drawer is at the edge of view 0)" if "_ov" in str(sm.get("variant", "")) else "")
                   + "".join(f" · {k} {v}" for k, v in sm.items() if k in ("variant", "icp_residual_mm", "icp_keyframes_registered", "note")))
     v = lambda k: f'<video src="{vids[k]}" autoplay loop muted playsinline controls></video>' if k in vids else '<div class="na">not available</div>'
     ann = f"agent: target <b>{html.escape(a.get('target', '?'))}</b> · {a.get('type', '?')}" + (f" → <b>{html.escape(a['dest'])}</b>" if a.get("dest") else "")
