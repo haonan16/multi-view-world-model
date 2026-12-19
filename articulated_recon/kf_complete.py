@@ -110,6 +110,10 @@ def _complete(name):
         fa = max(hor, key=lambda i: abs(R0[:, i] @ toward)); sgn = np.sign(R0[:, fa] @ toward) or 1.0
         nf = sgn * R0[:, fa]; wa = [i for i in hor if i != fa][0]; wdir = R0[:, wa]
         up = np.sign(R0[:, ax_up] @ UP) * R0[:, ax_up]
+        if os.environ.get("GRAVITY_PART") == "1":                  # drawers / doors are gravity-aligned: up = table normal,
+            up = UP / np.linalg.norm(UP)                           # front normal and width direction horizontal
+            nf = nf - (nf @ up) * up; nf /= np.linalg.norm(nf) + 1e-9
+            wdir = np.cross(up, nf); wdir /= np.linalg.norm(wdir) + 1e-9
         fc = rest + nf * L[fa] / 2                                # front-face centre
         e_a, e_b = fc + wdir * L[wa] / 2, fc - wdir * L[wa] / 2  # the two vertical edges
         hinge = max((e_a, e_b), key=lambda e: np.linalg.norm(e - tc.mean(0)))
