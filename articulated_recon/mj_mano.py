@@ -709,6 +709,17 @@ while s < NS:
                         lvl[g] = min(lvl[g] + 0.06, 3.0)
                 elif REGRIP and not inc:                     # lost contact while holding: close further (re-grip)
                     lvl[g] = min(lvl[g] + 0.03, 3.0)
+            if os.environ.get("FORCECTL") == "1":                 # regulate the grip force on the object (5..20 N normal)
+                fn_ = 0.0; f6_ = np.zeros(6)
+                for ci_ in range(Dd.ncon):
+                    c_ = Dd.contact[ci_]
+                    b1_, b2_ = M.geom_bodyid[c_.geom1], M.geom_bodyid[c_.geom2]
+                    if (b1_ == tb and b2_ in hand_b) or (b2_ == tb and b1_ in hand_b):
+                        mujoco.mj_contactForce(M, Dd, ci_, f6_); fn_ += abs(f6_[0])
+                if fn_ < 5.0:
+                    lvl[:] = np.minimum(lvl + 0.04, 3.0)
+                elif fn_ > 20.0:
+                    lvl[:] = np.maximum(lvl - 0.02, 0.0)
         else:
             lvl[:] = 0.0; touched[:] = False
         for g, js in enumerate(FGROUPS):
