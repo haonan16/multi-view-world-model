@@ -204,7 +204,8 @@ def _complete(name):
             dr = np.linalg.norm(tc - (dtop - off), axis=1); dr[:kg + 1] = np.inf
             kr = int(np.argmin(dr)); rep["release_approach_mm"] = float(dr[kr] * 1000); rep["release_k"] = kr
             qn[kr] = ik(q[kr], base, dtop - off)
-        elif any(w in ann.get("task", "").lower() for w in ("pick up", "lift", "hold up", "take out", "pick one", "pick the")):
+        elif any(w in ann.get("task", "").lower() for w in ("pick up", "lift", "hold up", "take out", "pick one", "pick the")) and \
+                not any(w in ann.get("task", "").lower() for w in ("place", "put ", "move it")):   # "pick up and place" sets it down
             kr = T; rep["release_k"] = None                     # "pick up": still held at the end (no set-down)
         else:                                                   # no destination: set it down on the table below the hand
             pn, pd = F["plane"]; pn = np.asarray(pn, float)
