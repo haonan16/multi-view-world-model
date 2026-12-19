@@ -635,7 +635,7 @@ if os.environ.get("HAND_MIN"):                         # FFT overshoot between w
     _Dk2 = mujoco.MjData(M)
     _nwp = len(WP) if "WP" in globals() and hasattr(WP, "__len__") else None
     for i_ in range(len(Qd)):
-        if gc[i_] > 0.5:                                 # gripping: the hand must reach the object
+        if gc[i_] > 0.5 and not ("GWP" in globals() and _nwp):   # gripping: the hand must reach the object
             continue
         if "GWP" in globals() and _nwp:                  # grasp descent .. lift: planned contact, no clearance
             wp_ = i_ / max(len(Qd) - 1, 1) * (_nwp - 1)

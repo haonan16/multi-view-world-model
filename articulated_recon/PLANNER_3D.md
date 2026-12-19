@@ -89,7 +89,9 @@ Solid static objects (`STATIC_COLLIDE=1`) and pushes at the object's own centre 
 rh20t_19 cue pushed along the pool table (stand-in for "hit the pool ball"; the ball is not modelled).
 Result (videos checked by eye): robot 20 / 20 (incl. rh20t_1 block picked up and moved right, rh20t_20 Megablok onto
 the baseplate) (incl. rh20t_21 roll placed on its holder) (incl. rh20t_25 microwave door opened via the modelled handle) (rh20t_63, 13, 57, 50 carries to a destination, 54 cup off the rack,
-55 block moved to the right, 2 block taken out of the gift box (box not a collision object), 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 15 / 20 (human_21 drawer opened 93% (gravity-aligned part frame `GRAVITY_PART`, camera-facing front
+55 block moved to the right, 2 block taken out of the gift box (box not a collision object), 12 tissue package carried ("pull out a napkin" as a stand-in), 6, 53 push, 56, 22, 51 touch, 7, 49 press ("cover the box" as a press on top; 49 strikes the drum)); hands 16 / 20 (human_20 Hanoi piece taken out and thrown aside (fix: held-to-the-end samples were exempt from the
+table clamp, driving the hand into the table; now only the grasp descent..lift window is exempt);
+human_21 drawer opened 93% (gravity-aligned part frame `GRAVITY_PART`, camera-facing front
 `FRONT_FROM_CAM`; checked from an overview camera, `OVERVIEW=1`, since the drawer is at the edge of view 0; drawer slide range limited to the
 planned travel so it cannot pass through the cabinet; human_29 re-run the same way);
 human_19 wipe: deformable cloth (`CLOTH_FLEX`, MuJoCo flex grid), palm flat on it, force-limited
