@@ -621,6 +621,18 @@ if not ADAPT:
 qadr = [M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in jn]
 vadr = [M.jnt_dofadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in jn]
 # ---------------------------------------------------------------- 3. inverse dynamics + execution
+if os.environ.get("HAND_MIN"):                         # FFT overshoot between waypoints must not drive the hand into the table
+    _jn2 = [f"w_t{a}" for a in "xyz"] + [f"w_r{a}" for a in "xyz"] + [f"j{i}{a}" for i in range(1, 16) for a in "xyz"]
+    _qa2 = np.array([M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in _jn2])
+    _bd2 = [mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}") for i in range(16)]
+    _Dk2 = mujoco.MjData(M)
+    for i_ in range(len(Qd)):
+        if gc[i_] > 0.5:                                 # gripping: the hand must reach the object
+            continue
+        _Dk2.qpos[:] = 0; _Dk2.qpos[_qa2] = Qd[i_]; mujoco.mj_kinematics(M, _Dk2)
+        lo_ = min(float(_Dk2.xpos[b_] @ up + pdist) for b_ in _bd2) - 0.013
+        if lo_ < 0.015:
+            Qd[i_, :3] = Qd[i_, :3] + (0.015 - lo_) * up
 dt = 1 / FPS; Vd = np.gradient(Qd, dt, axis=0); Ad = np.gradient(Vd, dt, axis=0)
 tau = []
 mujoco.mj_resetData(M, Dd)
