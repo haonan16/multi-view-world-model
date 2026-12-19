@@ -442,7 +442,10 @@ if os.environ.get("HAND_MIN"):                          # no part of the hand un
     _qa = np.array([M.jnt_qposadr[mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_JOINT, j)] for j in _jn])
     _bd = [mujoco.mj_name2id(M, mujoco.mjtObj.mjOBJ_BODY, f"j{i}") for i in range(16)]
     _Dk = mujoco.MjData(M)
+    _keep = {int(np.argmax(held))} if ttype == "carry" and held.any() else set()    # the grasp pose is a planned contact
     for t_ in range(len(Q)):
+        if t_ in _keep:
+            continue
         _Dk.qpos[:] = 0; _Dk.qpos[_qa] = Q[t_]; mujoco.mj_kinematics(M, _Dk)
         lo_ = min(float(_Dk.xpos[b_] @ up + pdist) for b_ in _bd) - 0.013
         if lo_ < float(os.environ["HAND_MIN"]):
