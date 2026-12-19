@@ -604,7 +604,12 @@ elif PLAN:
         R0_ = Rot.from_euler("XYZ", qa[3:6]).as_matrix()
         qt = qa.copy(); qt[3:6] = Rot.from_matrix(Rot.from_rotvec(ax_ * np.radians(float(os.environ.get("POUR_DEG", 100)))).as_matrix() @ R0_).as_euler("XYZ")
         qt[3:6] = qa[3:6] + ((qt[3:6] - qa[3:6] + np.pi) % (2 * np.pi) - np.pi)          # shortest angle
-        WP += [qa, qa, qt, qt, qa]; GP += [1.0] * 5
+        if os.environ.get("POUR_STEPS") == "2":                # tilt in two halves (gentler rotation)
+            qm = qa.copy(); qm[3:6] = Rot.from_matrix(Rot.from_rotvec(ax_ * np.radians(0.5 * float(os.environ.get("POUR_DEG", 100)))).as_matrix() @ R0_).as_euler("XYZ")
+            qm[3:6] = qa[3:6] + ((qm[3:6] - qa[3:6] + np.pi) % (2 * np.pi) - np.pi)
+            WP += [qa, qa, qm, qt, qt, qm, qa]; GP += [1.0] * 7
+        else:
+            WP += [qa, qa, qt, qt, qa]; GP += [1.0] * 5
     else:
         for t in range(kg + 1, min(kr, T)):
             WP.append(Q[t]); GP.append(1.0)
