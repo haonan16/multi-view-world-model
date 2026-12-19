@@ -293,8 +293,9 @@ if ARTP is not None:
     _hinge = np.linalg.norm(ARTP["P"][-1][:3, :3] - ARTP["P"][0][:3, :3]) > 1e-3
     HANDLE_ART = np.array([_lo[0] + 0.85 * (_hi[0] - _lo[0]) if _hinge else _c[0], _hi[1] + 0.03, _c[2]])
     _P0 = ARTP["P"][0]
+    _trv = float((ARTP["sv"][-1] - ARTP["sv"][0]) * 0.25)          # drawer travel: stops at closed / fully open
     _jt = (f'<joint name="part_j" type="hinge" axis="{" ".join(f"{x:.5f}" for x in _P0[:3, :3].T @ up)}" range="-3.2 3.2" damping="2"/>' if _hinge
-           else '<joint name="part_j" type="slide" axis="0 1 0" range="-0.4 0.4" damping="5"/>')
+           else f'<joint name="part_j" type="slide" axis="0 1 0" range="{min(0.0, _trv) - 0.005:.4f} {max(0.0, _trv) + 0.005:.4f}" limited="true" damping="5"/>')
     xml += (f'  <body name="part" pos="{_P0[0, 3]:.5f} {_P0[1, 3]:.5f} {_P0[2, 3]:.5f}" quat="{fq(_P0[:3, :3])}">{_jt}'
             f'<geom type="box" size="{_h[0]:.4f} {_h[1]:.4f} {_h[2]:.4f}" pos="{_c[0]:.4f} {_c[1]:.4f} {_c[2]:.4f}" rgba="0.3 0.6 1 1" mass="0.3" friction="{FRIC} 0.01 0.001" contype="1" conaffinity="3"/>'
             f'<geom name="handle" type="box" size="0.04 0.008 0.008" pos="{HANDLE_ART[0]:.4f} {HANDLE_ART[1]:.4f} {HANDLE_ART[2]:.4f}" rgba="0.9 0.9 0.2 1" mass="0.02" friction="{FRIC} 0.01 0.001" contype="1" conaffinity="3"/></body>\n')
